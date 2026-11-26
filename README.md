@@ -19,7 +19,8 @@
 > ② 没有 CD 镜像时用 **`Music\TrackNN.mp3`**（系统 MCI 解码播放）；
 > ③ 两者都没有 → **静音**（返回 262，与原版无光盘行为一致，不卡游戏）。
 > 音乐文件需**用户自备**放进 `out\game\Music\`（第三方版权，**不入代码仓库**）。开关：`bin\shim.ini` 的 `bgm=1`（默认）。
-> 验收证据：`out\bgm-playback-evidence.md`（三场景实测峰值 100% / 84.6% / 0%）。
+> 验收证据：`out\bgm-playback-evidence.md`（三场景实测峰值 100% / 84.6% / 0%）。>
+> **F11 跳关已恢复（2026-11-26）**：原版 F11 跳关在中间层里失效，根因是键盘设备走 DirectInput、在本层里拿不到数据；现在改为窗口消息路径直接注入游戏事件码 `0x145`（= F11 在游戏键盘映射表里的值）。已实测：第 1 关按 F11 → script level 1→3，画面切换（`out\shots\ff-before.png` / `ff-after.png`，差异 89.87%）。详细取证见 `out\f11-evidence.md`。**其它键盘键仍无效**（同一 DirectInput 链路未打通），本次只修 F11。
 
 ## 一句话结论
 

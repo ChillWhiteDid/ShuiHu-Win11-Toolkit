@@ -84,6 +84,8 @@ static DWORD g_mouse_inject = 0;  /* 0 = 鼠标交给游戏自己处理（默认
 static DWORD g_skip_intro = 0;   /* 1 = 自动快进片头（ini skip_intro，测试用） */
 static DWORD g_skip_until = 0;   /* 快进截止 tick */
 static DWORD g_skip_count = 0;   /* 已注入的跳过事件数（决定交替 ESC/确认） */
+static DWORD g_diag = 0;         /* 1 = 每 2s 打印输入管理器/输入线程/事件句柄诊断（ini diag） */
+static DWORD g_kbd_fix = 0;      /* 1 = 实验性补 Acquire（ini kbd_fix，默认 0） */
 static BYTE *g_in_base = NULL;
 static int   g_in_ready = 0;
 /* 最近一次呈现的实际绘制矩形（客户区坐标，含 letterbox 偏移），鼠标映射用它 */
@@ -183,6 +185,12 @@ static void load_config(HMODULE self)
     n = GetPrivateProfileStringW(L"shim", L"watchdog", L"0", buf, 512, ini);
     g_watchdog = (n > 0 && buf[0] == L'0') ? 0 : ((n > 0) ? 1 : 0);
 
+    /* diag=1：每 2s 打印输入管理器（DInput/鼠标/键盘设备指针、事件句柄、线程句柄）状态 */
+    n = GetPrivateProfileStringW(L"shim", L"diag", L"0", buf, 512, ini);
+    g_diag = (n > 0 && buf[0] == L'1') ? 1 : 0;
+
+    n = GetPrivateProfileStringW(L"shim", L"kbd_fix", L"0", buf, 512, ini);
+    g_kbd_fix = (n > 0 && buf[0] == L'1') ? 1 : 0;
     /* mci_log=1：给 WINMM!mciSendCommandA/mciSendStringA 打日志（诊断 BGM 用，正常关） */
     n = GetPrivateProfileStringW(L"shim", L"mci_log", L"0", buf, 512, ini);
     g_mci_log = (n > 0 && buf[0] == L'0') ? 0 : ((n > 0) ? 1 : 0);
@@ -506,8 +514,165 @@ static void present(const BYTE *src, int w, int h)
         shim_log("present: frame=%d %dx%d", g_frames,
                  g_primary ? (int)g_primary->w : 0, g_primary ? (int)g_primary->h : 0);
     maybe_dump_frame();
+    /* diag=1：逐帧监视游戏事件码/场景状态/关卡号（验证键盘事件是否真的进了游戏队列） */
+    if (g_diag && g_in_base) {
+        static DWORD last_ev = 0xDEADBEEF, last_st = 0xDEADBEEF, last_lvl = 0xDEADBEEF;
+        DWORD ev = *(DWORD *)(g_in_base + (0x448BAC - 0x400000));
+        DWORD st = *(DWORD *)(g_in_base + (0x447CA4 - 0x400000));
+        void *script = *(void **)(g_in_base + (0x448198 - 0x400000));
+        int lvl = script ? (int)*(unsigned short *)((BYTE *)script + 0x0A) : -1;
+        if (ev != last_ev) {
+            shim_log("diag-event: DAT_00448BAC=0x%08lX state=0x%lX level=%d", (unsigned long)ev, (unsigned long)st, lvl);
+            last_ev = ev;
+        }
+        if (st != last_st) {
+            shim_log("diag-state: DAT_00447CA4=0x%lX (event=0x%08lX level=%d)", (unsigned long)st, (unsigned long)ev, lvl);
+            last_st = st;
+        }
+        if (lvl != (int)last_lvl) {
+            shim_log("diag-level: script level=%d state=0x%lX", lvl, (unsigned long)st);
+            last_lvl = (DWORD)lvl;
+        }
+    }
 }
 
+/* 诊断：输入管理器状态（ini diag=1）。
+   目的：确认输入线程（thread proc 0x4202A0）等待的 3 个事件句柄是否有效、
+   DirectInput / 鼠标设备 / 键盘设备指针是否非空 —— 键盘整个失效的根因就在这一层。 */
+#define SHU_INPUT_EVENTS_ADDR 0x448BB0u
+#define SHU_INPUT_MGR_ADDR   0x448900u
+#define SHU_IMG_BASE_ADDR    0x400000u
+#define SHU_KBD_FLAG_ADDR    0x448988u
+/* 键盘/鼠标 DirectInput 设备的“补 Acquire”：
+   根因：游戏在一次 WM_ACTIVATE 时 Acquire 设备，但中间层里窗口激活早于设备创建，
+   之后再没有激活事件 => 设备永远处于 NOTACQUIRED 状态（实测 GetDeviceState=0x8007000C，
+   且 Acquire 在后台时返回 0x80070005）。输入线程因此永远收不到键盘事件。
+   修法：窗口在前台时，每 500ms 由 shim 主动 Acquire 一次（已 Acquire 时返回 S_FALSE）。 */
+static void input_reacquire(void)
+{
+    static DWORD last = 0;
+    static int kbd_ok = 0, mouse_ok = 0;
+    BYTE *m;
+    DWORD now = GetTickCount();
+    if (!g_in_base || !g_hwnd) return;
+    if (now - last < 500) return;
+    last = now;
+    if (GetForegroundWindow() != g_hwnd) return;
+    m = g_in_base + (SHU_INPUT_MGR_ADDR - SHU_IMG_BASE_ADDR);
+    if (!kbd_ok && *(void **)(m + 8)) {
+        void **dev = *(void ***)(m + 8);
+        HRESULT hr = ((HRESULT (__stdcall *)(void *))dev[7])(dev);
+        if (SUCCEEDED(hr)) {
+            kbd_ok = 1;
+            shim_log("input: keyboard Acquire OK (hr=0x%08lX) -> DInput 键盘通路已打开", (unsigned long)hr);
+        }
+    }
+    if (!mouse_ok && *(void **)(m + 4)) {
+        void **dev = *(void ***)(m + 4);
+        HRESULT hc = ((HRESULT (__stdcall *)(void *, HWND, DWORD))dev[13])(dev, g_hwnd, 6);
+        HRESULT hr = ((HRESULT (__stdcall *)(void *))dev[7])(dev);
+        shim_log("input: kbd SetCoopLevel(hwnd)=0x%08lX Acquire=0x%08lX", (unsigned long)hc, (unsigned long)hr);
+        if (SUCCEEDED(hr)) {
+            mouse_ok = 1;
+            shim_log("input: mouse Acquire OK (hr=0x%08lX)", (unsigned long)hr);
+        }
+    }
+}
+static void diag_input(void)
+{
+    static DWORD last = 0;
+    BYTE *m;
+    HANDLE hs[3];
+    DWORD now = GetTickCount();
+    int i;
+    if (!g_diag || !g_in_base) return;
+    if (now - last < 2000) return;
+    last = now;
+    m = g_in_base + (SHU_INPUT_MGR_ADDR - SHU_IMG_BASE_ADDR);
+    for (i = 0; i < 3; i++)
+        hs[i] = *(HANDLE *)(g_in_base + (SHU_INPUT_EVENTS_ADDR - SHU_IMG_BASE_ADDR) + i * 4);
+    shim_log("diag-input: mgr=%p dinput=%p mouse=%p kbd=%p inited52=%d unk5b=0x%X suppress88=%d mod8a=0x%X kbdflag=%d thread=%p",
+             m, *(void **)m, *(void **)(m + 4), *(void **)(m + 8),
+             (int)*(unsigned char *)(m + 0x52),
+             (unsigned)*(unsigned short *)(m + 0x5B),
+             (int)*(unsigned char *)(m + 0x88),
+             *(unsigned *)(m + 0x8A),
+             (int)*(unsigned char *)(g_in_base + (SHU_KBD_FLAG_ADDR - SHU_IMG_BASE_ADDR)),
+             *(void **)(m + 0x2C));
+    for (i = 0; i < 3; i++) {
+        void *ev = hs[i];
+        HANDLE hk = ev ? *(HANDLE *)((BYTE *)ev + 4) : NULL;
+        DWORD flags = 0;
+        BOOL ok = hk ? GetHandleInformation(hk, &flags) : 0;
+        shim_log("diag-input: event[%d]=%p kernel=%p valid=%d", i, ev, hk, (int)ok, (unsigned long)flags);
+    }
+    /* 输入线程在干什么：Suspend/GetContext/Resume 采样 EIP；以及键盘队列计数/最近事件码。 */
+    {
+        HANDLE th = *(HANDLE *)(m + 0x2C);
+        DWORD qc = *(DWORD *)(m + 0x38);
+        DWORD lastc = *(DWORD *)(m + 0x3C);
+        if (th) {
+            DWORD eip = 0;
+            if (SuspendThread(th) != (DWORD)-1) {
+                CONTEXT ctx;
+                memset(&ctx, 0, sizeof(ctx));
+                ctx.ContextFlags = CONTEXT_CONTROL;
+                if (GetThreadContext(th, &ctx)) eip = (DWORD)ctx.Eip;
+                ResumeThread(th);
+            }
+            shim_log("diag-thread: input_tid_eip=0x%08lX rel=0x%lX queue_count=%lu last_code=0x%08lX",
+                     (unsigned long)eip,
+                     (unsigned long)(eip - (DWORD)(DWORD_PTR)g_in_base),
+                     (unsigned long)qc, (unsigned long)lastc);
+        }
+    }
+    /* 直接问键盘设备：GetDeviceState(256) 是否能读到；顺带把 F11/ESC/空格/右方向 的按下位打出来。
+       若返回 DIERR_NOTACQUIRED(0x8007001E) 说明设备从未 Acquire —— 这就是键盘失效的根因。 */
+    if (*(void **)(m + 8)) {
+        void **vt = *(void ***)(*(void **)(m + 8));
+        typedef HRESULT (__stdcall *PFN_GDS)(void *, DWORD, void *);
+        unsigned char ks[256];
+        HRESULT hr;
+        PFN_GDS fn = (PFN_GDS)vt[9];
+        memset(ks, 0, sizeof(ks));
+        hr = fn(*(void **)(m + 8), 256, ks);
+        if (FAILED(hr)) {
+            HRESULT ha = ((HRESULT (__stdcall *)(void *))vt[7])(*(void **)(m + 8));
+            shim_log("diag-kbd: device not acquired (gds=0x%08lX); shim Acquire hr=0x%08lX",
+                     (unsigned long)hr, (unsigned long)ha);
+            if (SUCCEEDED(ha)) {
+                hr = fn(*(void **)(m + 8), 256, ks);
+                shim_log("diag-kbd: after shim Acquire GetDeviceState hr=0x%08lX", (unsigned long)hr);
+            }
+        }
+        shim_log("diag-kbd: GetDeviceState hr=0x%08lX F11=%d ESC=%d SPACE=%d RIGHT=%d A=%d",
+                 (unsigned long)hr, (ks[0x57] & 0x80) ? 1 : 0, (ks[0x01] & 0x80) ? 1 : 0,
+                 (ks[0x39] & 0x80) ? 1 : 0, (ks[0x4D] & 0x80) ? 1 : 0, (ks[0x1E] & 0x80) ? 1 : 0);
+    }
+}
+
+/* 让游戏自己 Acquire 键盘/鼠标 DInput 设备（安全路线）。
+   依据：主窗口 WM_ACTIVATE 处理体 0x404600 → 输入管理器方法 FUN_00420370(mgr, nState)，
+   只有 nState!=0 时才对 mgr+4(鼠标)/mgr+8(键盘) 调 vtable+0x1C(Acquire)。
+   中间层里窗口被换成带边框窗口后，首次激活时序错过、之后再没有 WA_ACTIVE 消息，
+   设备永久 NOTACQUIRED。修法：窗口在前台且我们的定时器发现「刚变前台」时，
+   向游戏窗口补投一条 WM_ACTIVATE(WA_ACTIVE)，让游戏用自己的代码去 Acquire。 */
+static void input_kick_activate(void)
+{
+    static DWORD installed = 0;
+    static HWND last_fg = NULL;
+    DWORD now = GetTickCount();
+    HWND fg;
+    if (!g_hwnd) return;
+    if (!installed) installed = now;
+    fg = GetForegroundWindow();
+    if (fg != g_hwnd) { last_fg = fg; return; }
+    if (last_fg == g_hwnd) return;
+    if (now - installed < 3000) return;          /* 等游戏把 DInput 设备建好再补激活 */
+    last_fg = g_hwnd;
+    shim_log("input: foreground gained -> post WM_ACTIVATE(WA_ACTIVE) 让游戏自行 Acquire DInput");
+    PostMessageW(g_hwnd, WM_ACTIVATE, 1, 0);     /* MFC OnActivate(1) -> 0x404600 -> 0x420370 -> Acquire */
+}
 static LRESULT CALLBACK shim_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     switch (m) {
@@ -527,6 +692,9 @@ static LRESULT CALLBACK shim_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         return 0;
     case WM_TIMER:
         input_skip_tick();
+        if (g_kbd_fix) input_reacquire();   /* 实验性：见 ini kbd_fix，默认关（Acquire 可能崩） */
+        diag_input();
+        input_kick_activate();
         if (wp == 0x5A17 && g_windowed) {
             if (g_border) {
                 /* 有边框模式：只保证标题栏/边框还在（游戏有时会把自己的 style 改回 WS_POPUP），
@@ -626,6 +794,38 @@ static LRESULT CALLBACK shim_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         break;
     case WM_RBUTTONUP:
         if (g_in_ready && g_rclick_inject == 2) return 0;   /* 模式 2 连 UP 一起吞，避免游戏把它再算一次 */
+        break;
+    case WM_KEYDOWN:
+        shim_log("input: WM_KEYDOWN vk=0x%02X lparam=0x%08lX", (unsigned)(wp & 0xFF), (unsigned long)lp);
+        /* F11 = 原版跳关键。键盘数据走 DirectInput（本层里输入线程拿不到），但按键消息能到这里；
+           F11 的扫描码 0x57 在游戏键盘映射表 0x446204+0x57*4 里映射为事件码 0x145，
+           而 0x145 在每帧 tick FUN_00401C60 里就是「载入/换关」。
+           所以直接把 0x145 塞进游戏自己的输入队列（与 WM_CHAR 同一入口 FUN_00420290），
+           等价于原版按 F11。忽略自动重复 + 300ms 去抖，避免连跳多关。 */
+        if ((wp & 0xFF) == 0x7A && g_in_ready && !(lp & 0x40000000)) {
+            void *script = *(void **)(g_in_base + (0x448198 - 0x400000));
+            int lvl = script ? (int)*(unsigned short *)((BYTE *)script + 0x0A) : -1;
+            static DWORD last_f11 = 0;
+            DWORD now = GetTickCount();
+            if (now - last_f11 > 300) {
+                last_f11 = now;
+                if (lvl >= 0) {
+                    shim_log("input: F11 -> enqueue game event 0x145 (跳关, level=%d)", lvl);
+                    input_enqueue(0x00000145u);
+                } else {
+                    shim_log("input: F11 ignored (no level loaded)");
+                }
+            }
+        }
+        break;
+    case WM_KEYUP:
+        shim_log("input: WM_KEYUP vk=0x%02X", (unsigned)(wp & 0xFF));
+        break;
+    case WM_SYSKEYDOWN:
+        shim_log("input: WM_SYSKEYDOWN vk=0x%02X", (unsigned)(wp & 0xFF));
+        break;
+    case WM_ACTIVATE:
+        shim_log("input: WM_ACTIVATE nState=%d", (int)(wp & 0xFFFF));
         break;
     case WM_CHAR:
         if (g_in_ready) input_enqueue((DWORD)(wp & 0xFF));
