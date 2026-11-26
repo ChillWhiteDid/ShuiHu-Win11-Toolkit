@@ -1,0 +1,107 @@
+﻿# ShuiHu-Win11-Layer
+
+《水浒传之梁山好汉》（1999，Win9x）的 **Win11 中间层**：让原版 `ShuiHu.exe` 在 Windows 11 上直接跑起来，
+不改 EXE、不装驱动、不重写引擎。
+
+> 状态：**V1 达成** —— 原版冷启动 → 片头（FLC + 93 秒 AVI）→ **标题画面**（水滸傳 / 新遊戲 / 取回進度 / 退出遊戲），
+> 全程不崩、DirectDraw 全由中间层接管；顺带定位并修复了游戏自身的 **GRP/ATT 装载器堆越界**（见下）。
+> **V2**：整数 2× 放大（`scale=2` → 1280×960 最近邻）+ DPI 感知已实测通过（`out\shots\v2-scale2-window.png`）。
+> **窗口**：默认是**普通可拖动/可缩放的 Windows 窗口**（`border=1`，标题栏+边框+任务栏，缩放时自动整数倍居中）；想要无边框全屏画面可设 `border=0`。
+>
+> **片头 AVI**：默认 `avi_fill=1` 放大铺满窗口（拦 `MSVFW32!DrawDibDraw` 改目标矩形）；`avi_fill=0` 回原样。
+>
+> **鼠标**：`mouse_inject=0`（默认）—— 鼠标事件完全交给游戏自己处理，中间层只同步光标坐标；**一次点击 = 一次操作**（旧版额外注入会把一次点击变成两次：菜单连点、存档选不中）。
+>
+> **片头/右键**：右键 = 取消（`0xF10D`）。**不要用右键打断片头**——实测打断 FLC/AVI 后鼠标会失效（能到标题但点不动），只剩重启。自动化冒烟可用 `bin\shim.ini` 的 `skip_intro=1`（同样有此副作用，仅用于截图/冒烟）。
+>
+> **音乐（BGM）**：原版 `ShuiHu_org.exe` 走 WINMM，Win11 上播不了 MP3 → 无声。要 BGM 请启动 **`out\game\ShuiHu.exe`**（游戏自带的 InMM 改版，目录里 `_inmm.dll`/`_inmmserv.exe`/`音乐环境注册.reg` 齐全，`tools\install.ps1` 会导入注册表）。注意 InMM 版片头会明显变慢（音频层初始化），进标题后就正常了。
+>
+> **可玩**：中间层把窗口消息翻译成游戏输入事件（鼠标/键盘），标题 → 新遊戲 → 建角（可输入姓名）→ 確定 → **第一关正常运行**（地图/单位/头像/对白；证据 `out\shots\level1-loaded.png`）。
+> 文档：`doc\中间层可行性报告.md`（结论/证据/接口清单）、`doc\V1-运行说明.md`（安装/运行/验收/排障）、
+> `doc\进度与续跑清单.md`（状态快照 + 续跑清单）。
+
+## 一句话结论
+
+原版在 Win11 上不是「分辨率不对」而是「**8bpp 位深设不了**」：
+`IDirectDraw2::SetDisplayMode(640,480,8)` 返回 `0x80004001 DDERR_UNSUPPORTED` →
+游戏回退分支不建主表面（`DAT_0044A7CC = NULL`）→ 约 3–4 秒后首帧绘制空指针崩溃
+（`0xC0000005 @ VA 0x4243EB`）。
+
+中间层就做一件事：**COM 层接管 `CoCreateInstance(CLSID_DirectDraw, IID_IDirectDraw2)`，
+假装 8bpp 模式设置成功，把 640×480 索引缓冲 + 调色板自己转成 32bpp 画到窗口上。**
+
+## 快速开始
+
+```powershell
+cd ShuiHu-Win11-Layer
+
+build\build-shim.bat                                                # 编译 bin\ShuiHuDDraw.dll
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1      # HKCU 注册（免管理员）
+reg import ..\ShuiHu\音乐环境注册.reg                                # 可选：ShuiHu.exe 的 InMM 音乐层
+
+.\out\game\ShuiHu_org.exe                                          # 直接跑原版
+
+powershell ... -File tools\smoke-v1.ps1 -Sec 30 -ExpectDump        # 冒烟验收
+powershell ... -File tools\uninstall.ps1                           # 一键卸载
+```
+
+## 目录
+
+```
+ShuiHu-Win11-Layer\
+├─ doc\
+│  ├─ 中间层可行性报告.md      ★结论 / 证据 / 接口清单 / 设计 / 工期 / 风险
+│  └─ V1-运行说明.md           ★安装 / 运行 / 验证 / 已知限制 / 排障
+├─ src\shim.c                  ★中间层本体（COM 替身 + 8bpp→32bpp 呈现 + 窗口子类化）
+├─ bin\
+│  ├─ ShuiHuDDraw.dll          产物
+│  ├─ shim.ini                 白名单 / windowed / dump 配置
+│  ├─ shim.log                 运行日志（每次启动重写）
+│  └─ dump\                    帧导出（dump=1 时）
+├─ build\
+│  ├─ build-shim.bat           构建中间层（MinGW i686）
+│  └─ build-probe.bat          构建 DD 探针
+├─ tools\
+│  ├─ install.ps1 / uninstall.ps1   HKCU 注册 / 卸载
+│  ├─ smoke-v1.ps1             V1 冒烟验收（6 条判据）
+│  ├─ observe-copy.ps1         副本运行时间线 + 事件日志
+│  ├─ run-copy.ps1             抓第一个对话框文本
+│  └─ capture-copy.ps1         跨进程 PrintWindow 抓图（注意可能阻塞，优先用 dump）
+├─ probe\                      DirectDraw 探针（证明 8bpp 设不了）
+└─ out\
+   ├─ baseline-sha256.txt      原目录 609 文件哈希基线
+   ├─ p0-evidence.md           P0 证据索引
+   ├─ game\                    游戏副本（609 文件 / 314 MB）——只在这里运行
+   ├─ shots\                   从 dump 转出的 PNG 预览（已见原版 logo）
+   └─ ddraw-funcs\             REA 反编译的 28 个图形函数
+```
+
+## 关键实现事实（踩过的坑）
+
+| 项 | 结论 |
+|---|---|
+| **注入** | 必须写 `HKCU\Software\Classes\**Wow6432Node**\CLSID\{D7B70EE0-…}\InprocServer32` —— 32 位进程走 32 位注册表视图；只写 64 位视图不生效，写 64 位视图还会连累 64 位进程（32 位 DLL 加载失败） |
+| **调用面** | 只有 3 个接口 15 个方法（`IDirectDraw2` 6 / `IDirectDrawSurface` 6 / `IDirectDrawPalette` 3），无 Blt/Flip/GetDC |
+| **palette ABI** | `GetEntries`/`SetEntries` 是 **`(self, flags, start, count, entries)`**（5 个参数）；最初按 4 参数实现，stdcall 栈不平衡 → 崩溃偏移立刻从 `0x243eb` 变成 `0x240b9` |
+| **GRP 堆越界补丁** | 游戏 `FUN_0041F590` 从 `表+0x1F` 起写 `count` 个 16 字节表项 → 越表尾 16 字节；Win9x 堆无害、NT 堆破坏元数据 → 载入 `data\ground` 时死在分配器。中间层在内存里把 `0x41F6B9` 的 `0x0F` 改成 `0xFF`（`patch_grp=1`），不改文件 |
+| **Lock 语义** | 游戏用 `DAT_0044A7D0`（宽度）当 stride，所以 `lPitch` 必须等于宽度（640/320） |
+| **呈现** | 每帧 `Unlock` 时 8bpp→32bpp（256 项 LUT）+ `SetDIBitsToDevice` 到窗口 DC；窗口子类化处理 `WM_PAINT`/`WM_PRINTCLIENT` |
+| **窗口** | 改成 640×480 无边框放在 (0,0)：屏幕坐标与客户区坐标同原点，鼠标仍是 0..639 |
+| **退出** | `WM_CLOSE` 走 `PostThreadMessage(WM_QUIT)`（直接转发给 MFC 原过程在本机会崩在 ntdll） |
+
+## 约定
+
+- **只在 `out\game\` 副本上运行**；原目录 `..\ShuiHu\` 只读，哈希基线在 `out\baseline-sha256.txt`。
+- `ShuiHu.exe`（InMM 版，需 InMM 注册表）与 `ShuiHu.org`（原生 WINMM 版）都可跑；调试用 `.org` 更省事。
+- `.bat` 纯 ASCII；`.ps1` UTF-8 **带 BOM**（PowerShell 5.1）；`.c/.h` UTF-8。
+- 系统级改动只写 `HKCU`（InMM 注册表、CLSID 覆盖），卸载脚本一键还原。
+
+## 待办
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| P0–P2 | 复现 / 探针 / 接口清单 / 可行性报告 | ✅ |
+| P3 | **V1：跑通到标题画面** | ✅ 冷启动→片头→标题（`out\shots\frame-00240.png`）；冒烟 11/11 PASS |
+| P3-余 | 输入 + 可玩闭环 | ✅ 标题→建角→**第一关**（`shim` 的 `input=1`；`tools\autoplay-test.ps1` 全自动验收）|
+| P4 | V2：2× 整数放大 + DPI 感知 | ✅ `scale=2`/`dpi: per-monitor v2`；鼠标映射待输入打通 |
+| P5 | 收尾：报告更新 + 回归脚本 | ⏳ |

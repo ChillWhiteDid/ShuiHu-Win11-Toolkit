@@ -1,0 +1,97 @@
+﻿# observe-copy.txt
+# [脱敏] 路径中的 C:\Users\<用户名> 已统一替换为 %USERPROFILE%（其余为原始输出）
+exe           : %USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu-Win11-Layer\out\game\ShuiHu_org.exe
+started       : 2026-11-25 18:25:06
+screen        : 2830x1536
+pid           : 9332
+
+## timeline (t = seconds since start)
+   1.4s  cpu=      94ms  screen=2830x1536
+        TOP   class='Afx:400000:8:0:900011:0' vis=True rect=(0,0)-(640,480) text='Shuihu'
+        TOP   class='IME' vis=False rect=(0,0)-(0,0) text='Default IME'
+   2.0s  cpu=     688ms  (no window change)
+   2.5s  cpu=   1,172ms  (no window change)
+   3.0s  cpu=   1,703ms  (no window change)
+   3.6s  cpu=   2,203ms  (no window change)
+   4.1s  cpu=   2,625ms  (no window change)
+   4.6s  cpu=   3,125ms  (no window change)
+   5.1s  cpu=   3,453ms  (no window change)
+   5.6s  cpu=   3,875ms  (no window change)
+   6.1s  cpu=   4,359ms  (no window change)
+   6.6s  cpu=   4,781ms  (no window change)
+   7.2s  cpu=   5,234ms  (no window change)
+   7.7s  cpu=   5,719ms  (no window change)
+   8.2s  cpu=   6,188ms  (no window change)
+   8.7s  cpu=   6,625ms  (no window change)
+   9.2s  cpu=   7,078ms  (no window change)
+   9.7s  cpu=   7,578ms  (no window change)
+  10.2s  cpu=   8,094ms  (no window change)
+  10.7s  cpu=   8,500ms  (no window change)
+  11.2s  cpu=   8,984ms  (no window change)
+  11.7s  cpu=   9,453ms  (no window change)
+  12.3s  cpu=   9,938ms  (no window change)
+  12.8s  cpu=  10,391ms  (no window change)
+  13.3s  cpu=  10,781ms  (no window change)
+  13.8s  cpu=  11,234ms  (no window change)
+  14.3s  cpu=  11,734ms  (no window change)
+  14.8s  cpu=  12,234ms  (no window change)
+  15.3s  cpu=  12,609ms  (no window change)
+  15.8s  cpu=  13,000ms  (no window change)
+  16.3s  cpu=  13,438ms  (no window change)
+  16.8s  cpu=  13,844ms  (no window change)
+  17.3s  cpu=  14,266ms  (no window change)
+  17.8s  cpu=  14,641ms  (no window change)
+  18.3s  cpu=  15,109ms  (no window change)
+  18.9s  cpu=  15,578ms  (no window change)
+  19.4s  cpu=  16,063ms  (no window change)
+
+## still running after observe window -> sending WM_CLOSE
+exited after close: True
+
+## event log (Application, after start)
+[18:25:29] Windows Error Reporting / id=1001
+    故障存储段 1240181203421097794，类型 1
+    事件名称: APPCRASH
+    响应: 不可用
+    Cab ID: 0
+    问题签名:
+    P1: ShuiHu_org.exe
+    P2: 1.0.0.1
+    P3: 376da274
+    P4: ntdll.dll
+    P5: 10.0.26100.9974
+    P6: 177828de
+    P7: c0000005
+    P8: 0004c020
+    P9:
+    P10:
+    附加文件:
+    \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.ec507784-c936-429d-a9c1-535209922e20.tmp.mdmp
+    \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.9858e297-69ba-43be-b98b-80a81fa48277.tmp.WERInternalMetadata.xml
+    WPR_initiated_DiagTrackMiniLogger_OneTrace_User_Logger_20261113_1_EC_0_inject.etl
+    \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.0c2b80ad-40ca-4e35-8773-1442f65e494b.tmp.etl
+    WPR_initiated_DiagTrackMiniLogger_WPR System Collector_inject.etl
+    \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.6797747b-97cb-46d5-a892-ec14196dc6ef.tmp.etl
+    \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.a9beac2b-449e-4a79-8909-7d4074519b89.tmp.csv
+    \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.6ac57234-cdd8-468d-b8f8-01b17880b8fc.tmp.txt
+    \\?\C:\ProgramData\Microsoft\Windows\WER\Temp\WER.0fe37be0-c566-4c2a-b603-62b1886ad23c.tmp.xml
+    可在此处获取这些文件:
+    \\?\C:\ProgramData\Microsoft\Windows\WER\ReportArchive\AppCrash_ShuiHu_org.exe_a0afe65d1ccca2a13e45a92d8860dea330ca2b_ccb46b01_dbd8f2cc-8dce-49ca-acc4-e063bfd9b863
+    分析符号:
+    重新检查解决方案: 0
+    报告 ID: 539b0f31-64e9-4619-972f-9ea34e301dc3
+    报告状态: 268435456
+    哈希存储段: acae3cbc2f1ce92eb136023bd707ef42
+    Cab GUID: 0
+[18:25:26] Application Error / id=1000
+    出错应用程序名称： ShuiHu_org.exe，版本： 1.0.0.1，时间戳： 0x376da274
+    出错模块名称： ntdll.dll， 版本： 10.0.26100.9974，时间戳： 0x177828de
+    异常代码： 0xc0000005
+    错误偏移： 0x0004c020
+    出错进程 ID： 0x2474
+    出错应用程序开始时间： 0x1DD7CC73E36076C
+    Faulting 应用程序路径： %USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu-Win11-Layer\out\game\ShuiHu_org.exe
+    Faulting 模块路径： C:\WINDOWS\SYSTEM32\ntdll.dll
+    Report ID： 539b0f31-64e9-4619-972f-9ea34e301dc3
+    Faulting 包全名：
+    Faulting 程序包相对应用程序 ID：  个
