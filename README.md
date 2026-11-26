@@ -71,11 +71,9 @@ ShuiHu-Win11-Layer\
 ├─ probe\                      DirectDraw 探针（证明 8bpp 设不了）
 └─ out\
    ├─ baseline-sha256.txt      CD 原版基线（ShuiHu_ORI 530 文件）
-   ├─ baseline-sha256.host609.txt  旧宿主基线（609 文件，历史对照）
    ├─ p0-evidence.md           P0 证据索引
-   ├─ game\                    游戏副本（530 文件 / 270 MB = ShuiHu_ORI 原盘副本，与基线逐字节一致）——只在这里运行
-   ├─ shots\                   从 dump 转出的 PNG 预览（已见原版 logo）
-   └─ ddraw-funcs\             REA 反编译的 28 个图形函数
+   ├─ game\                    游戏副本（530 文件 = ShuiHu_ORI 原盘副本，与基线逐字节一致）——只在这里运行
+   └─ shots\                   从 dump 转出的 PNG 预览（已见原版 logo）
 ```
 
 ## 关键实现事实（踩过的坑）
@@ -93,7 +91,7 @@ ShuiHu-Win11-Layer\
 
 ## 约定
 
-- **只在 `out\game\` 副本上运行**；原版基准 `..\ShuiHu_ORI\` 只读（= CD 原盘 530 文件，`ShuiHu.EXE` 为未打补丁原版），哈希基线 `out\baseline-sha256.txt`；旧的宿主 609 文件基线保留为 `out\baseline-sha256.host609.txt`。
+- **只在 `out\game\` 副本上运行**；原版基准 `..\ShuiHu_ORI\` 只读（= CD 原盘 530 文件，`ShuiHu.EXE` 为未打补丁原版），哈希基线 `out\baseline-sha256.txt`。
 - **exe 选择（中间层按原版开发）**：优先 `out\game\ShuiHu_org.exe`（原版）→ 没有则把 `ShuiHu.org` 复制成 `ShuiHu_org.exe` → 再没有用 `ShuiHu.exe`。干净副本 `out\game` 里只有 `ShuiHu.exe`（= CD 原版，未打补丁），自动选择会落到它；`tools\start-game.ps1` 与全部测试脚本都按这个顺序自动选。
 - 补丁版与原始版游戏代码完全相同（只差导入表 22 字节）；中间层的 DirectDraw/窗口/补丁/输入/BGM 对两者一致。**BGM 由中间层自己播**：优先 `Music\*.cue+*.bin`（CD 音轨），其次 `Music\TrackNN.mp3`，都没有则静音（详见 `doc\V1-运行说明.md` §9.2 与 `out\bgm-playback-evidence.md`）。
 - `.bat` 纯 ASCII；`.ps1` UTF-8 **带 BOM**（PowerShell 5.1）；`.c/.h` UTF-8。
