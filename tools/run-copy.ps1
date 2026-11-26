@@ -2,7 +2,7 @@
   run-copy.ps1 - 在副本上启动原版 ShuiHu.exe，抓取它弹出的第一个对话框文本。
 
   为什么要有这个脚本：
-    * 原目录（ShuiHu\ShuiHu）是分析基线，不允许被运行污染（game.ini / Save\ 会被写）。
+    * 原版基准（ShuiHu_ORI，CD 原盘）不允许被运行污染（game.ini / Save\ 会被写）。
     * 所有运行只在 out\game\ 副本里进行，工作目录也设为副本。
     * 本脚本只读窗口文本（WM_GETTEXT），不做屏幕截图（截图在 DWM 下可能挂死，见项目记忆）。
 

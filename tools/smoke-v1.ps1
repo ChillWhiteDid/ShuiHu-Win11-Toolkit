@@ -18,7 +18,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Exe = 'ShuiHu_org.exe',
+    [string]$Exe = '',
     [int]   $Sec = 20,
     [switch]$ExpectDump
 )
@@ -26,6 +26,16 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $game = Join-Path $root 'out\game'
+# exe 选择（用户要求）：优先 ShuiHu_org.exe（原版）；没有就由 ShuiHu.org 复制；再没有用 ShuiHu.exe
+if (-not $Exe) {
+    $orgP  = Join-Path $game 'ShuiHu_org.exe'
+    $origP = Join-Path $game 'ShuiHu.org'
+    $plainP = Join-Path $game 'ShuiHu.exe'
+    if (Test-Path -LiteralPath $orgP) { $Exe = 'ShuiHu_org.exe' }
+    elseif (Test-Path -LiteralPath $origP) { Copy-Item -LiteralPath $origP -Destination $orgP -Force; $Exe = 'ShuiHu_org.exe' }
+    elseif (Test-Path -LiteralPath $plainP) { $Exe = 'ShuiHu.exe' }
+    else { throw ('找不到 ShuiHu_org.exe / ShuiHu.org / ShuiHu.exe: ' + $game) }
+}
 $exe  = Join-Path $game $Exe
 $dll  = Join-Path $root 'bin\ShuiHuDDraw.dll'
 $log  = Join-Path $root 'bin\shim.log'

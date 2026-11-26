@@ -26,10 +26,12 @@
 #include <windows.h>
 #include <ddraw.h>
 #include <vfw.h>
+#include <mmsystem.h>
 #include <tlhelp32.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 /* ============================ 基础 ============================ */
 
@@ -95,6 +97,25 @@ static void view_geometry(int surface_w, int surface_h, int *pdx, int *pdy, int 
 static void patch_gdi_iat(void);
 static void patch_inmm_iat(void);
 
+/* ---- 诊断：mci_log=1 时给 exe 的 WINMM!mciSendCommandA/mciSendStringA 打日志钩子 ----
+   目的：查清游戏（原版 WINMM 路径）到底发了什么 MCI 命令、返回什么错误码，为什么不出 BGM。 */
+static DWORD g_mci_log = 0;
+static DWORD g_bgm = 1;   /* ini bgm=1：接管 CD-Audio MCI，优先 CD 镜像、其次 MP3、都没有则静音 */
+static int g_bgm_swap = 0;      /* 1 = CD PCM 需大端→小端交换（自动检测） */
+static int g_bgm_swap_cfg = -1; /* ini bgm_swap：-1=自动 0=直读 1=交换 */
+static UINT (WINAPI *g_real_mciSendCommandA)(UINT id, UINT msg, DWORD_PTR p1, DWORD_PTR p2) = NULL;
+static UINT (WINAPI *g_real_mciSendStringA)(LPCSTR cmd, LPSTR ret, UINT len, HWND cb) = NULL;
+static void patch_mci_log_iat(void);
+static UINT WINAPI shim_mciSendCommandA(UINT id, UINT msg, DWORD_PTR p1, DWORD_PTR p2);
+static UINT WINAPI shim_mciSendStringA(LPCSTR cmd, LPSTR ret, UINT len, HWND cb);
+
+/* ---- 卡死定位 watchdog（ini watchdog=1，仅诊断用）----
+   每 2s 采样游戏主线程 EIP（Suspend/GetContext/Resume）并解析到模块+偏移，
+   同时列出本进程顶层窗口标题（用于发现 InMM 弹出的模态错误框）。 */
+static DWORD g_watchdog = 0;
+static DWORD g_main_tid = 0;
+static void start_watchdog(void);
+
 /* 帧导出（截图证据） */
 static DWORD g_dump = 0;
 static DWORD g_dump_every = 0;
@@ -158,6 +179,23 @@ static void load_config(HMODULE self)
     /* skip_intro=1：窗口建好后自动连发 0xF10C/0xF10D 把片头（FLC/AVI）快进掉，给自动化测试用 */
     n = GetPrivateProfileStringW(L"shim", L"skip_intro", L"0", buf, 512, ini);
     g_skip_intro = (n > 0 && buf[0] == L'0') ? 0 : ((n > 0) ? 1 : 0);
+    /* watchdog=1：每 2s 记录主线程 EIP + 进程窗口标题（诊断卡死用，正常关） */
+    n = GetPrivateProfileStringW(L"shim", L"watchdog", L"0", buf, 512, ini);
+    g_watchdog = (n > 0 && buf[0] == L'0') ? 0 : ((n > 0) ? 1 : 0);
+
+    /* mci_log=1：给 WINMM!mciSendCommandA/mciSendStringA 打日志（诊断 BGM 用，正常关） */
+    n = GetPrivateProfileStringW(L"shim", L"mci_log", L"0", buf, 512, ini);
+    g_mci_log = (n > 0 && buf[0] == L'0') ? 0 : ((n > 0) ? 1 : 0);
+
+    /* bgm=1：接管 CD-Audio MCI（优先 Music\*.cue+*.bin，其次 Music\TrackNN.mp3，都没有则静音） */
+    n = GetPrivateProfileStringW(L"shim", L"bgm", L"1", buf, 512, ini);
+    g_bgm = (n > 0 && buf[0] == L'0') ? 0 : ((n > 0) ? 1 : 0);
+
+    /* bgm_swap：CD 音轨字节序（auto=自动检测 / 0=小端直读 / 1=大端交换） */
+    n = GetPrivateProfileStringW(L"shim", L"bgm_swap", L"auto", buf, 512, ini);
+    if (n > 0 && buf[0] == L'0') g_bgm_swap_cfg = 0;
+    else if (n > 0 && buf[0] == L'1') g_bgm_swap_cfg = 1;
+    else g_bgm_swap_cfg = -1;
 
     /* DLL 目录（ANSI，用于 dump 路径） */
     g_dll_dir[0] = 0;
@@ -658,6 +696,543 @@ static void apply_border_window(HWND hwnd, int center_first)
              wr.right, wr.bottom, ww, wh, x, y, (unsigned long) GetWindowLongW(hwnd, GWL_STYLE));
 }
 
+/* ============================ 卡死定位 watchdog（诊断用） ============================ */
+typedef struct { BYTE *base; DWORD size; char name[40]; } WDMOD;
+static WDMOD g_wd_mods[96];
+static int   g_wd_nmod = 0;
+
+static void wd_cache_modules(void)
+{
+    HANDLE snap; MODULEENTRY32 me;
+    g_wd_nmod = 0;
+    snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if (snap == INVALID_HANDLE_VALUE) return;
+    me.dwSize = sizeof(me);
+    if (Module32First(snap, &me)) {
+        do {
+            if (g_wd_nmod < (int)(sizeof(g_wd_mods) / sizeof(g_wd_mods[0]))) {
+                g_wd_mods[g_wd_nmod].base = me.modBaseAddr;
+                g_wd_mods[g_wd_nmod].size = me.modBaseSize;
+                lstrcpynA(g_wd_mods[g_wd_nmod].name, me.szModule, (int)sizeof(g_wd_mods[0].name));
+                g_wd_nmod++;
+            }
+        } while (Module32Next(snap, &me));
+    }
+    CloseHandle(snap);
+}
+
+static const char *wd_resolve(DWORD va, DWORD *off)
+{
+    int i;
+    for (i = 0; i < g_wd_nmod; i++) {
+        DWORD b = (DWORD)(ULONG_PTR)g_wd_mods[i].base;
+        if (va >= b && va < b + g_wd_mods[i].size) { *off = va - b; return g_wd_mods[i].name; }
+    }
+    *off = 0;
+    return "?";
+}
+
+static char g_wd_win_buf[512];
+static int  g_wd_win_len = 0;
+static BOOL CALLBACK wd_enum_cb(HWND h, LPARAM lp)
+{
+    DWORD pid = 0;
+    char title[128], cls[64];
+    (void)lp;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId()) return TRUE;
+    if (!IsWindowVisible(h)) return TRUE;
+    title[0] = 0; cls[0] = 0;
+    GetWindowTextA(h, title, (int)sizeof(title));
+    GetClassNameA(h, cls, (int)sizeof(cls));
+    if (g_wd_win_len < (int)sizeof(g_wd_win_buf) - 200) {
+        g_wd_win_len += wsprintfA(g_wd_win_buf + g_wd_win_len, "[%s|%s] ", cls, title);
+    }
+    return TRUE;
+}
+
+static DWORD WINAPI wd_thread(LPVOID p)
+{
+    static DWORD last_eip = 0;
+    static int same = 0;
+    char wcur[512] = "";
+    (void)p;
+    wd_cache_modules();
+    shim_log("watchdog: start tid=%lu modules=%d", (unsigned long)g_main_tid, g_wd_nmod);
+    for (;;) {
+        HANDLE th; CONTEXT ctx; BOOL ok = FALSE;
+        Sleep(2000);
+        th = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION,
+                        FALSE, g_main_tid);
+        if (th) {
+            if (SuspendThread(th) != (DWORD)-1) {
+                ctx.ContextFlags = CONTEXT_CONTROL;
+                ok = GetThreadContext(th, &ctx);
+                ResumeThread(th);
+            }
+            CloseHandle(th);
+        }
+        if (ok) {
+            DWORD off = 0;
+            const char *mod = wd_resolve((DWORD)ctx.Eip, &off);
+            if ((DWORD)ctx.Eip == last_eip) same++; else { same = 0; last_eip = (DWORD)ctx.Eip; }
+            shim_log("watchdog: eip=0x%08lX %s+0x%lX (same=%d)",
+                     (unsigned long)ctx.Eip, mod, (unsigned long)off, same);
+        }
+        g_wd_win_buf[0] = 0; g_wd_win_len = 0;
+        EnumWindows(wd_enum_cb, 0);
+        if (lstrcmpA(g_wd_win_buf, wcur) != 0) {
+            lstrcpynA(wcur, g_wd_win_buf, (int)sizeof(wcur));
+            shim_log("watchdog: windows: %s", g_wd_win_buf);
+        }
+    }
+    return 0;
+}
+
+static void start_watchdog(void)
+{
+    DWORD tid = 0;
+    HANDLE h = CreateThread(NULL, 0, wd_thread, NULL, 0, &tid);
+    if (h) { CloseHandle(h); shim_log("watchdog: thread created tid=%lu", (unsigned long)tid); }
+    else shim_log("watchdog: CreateThread failed err=%lu", (unsigned long)GetLastError());
+}
+
+/* ============================ BGM：CD-Audio MCI 模拟（原版 exe 专用） ============================
+   原版游戏用 MCI 播 CD 音轨：
+     MCI_OPEN(devtype=0x204 CD-Audio) → MCI_SET(fmt=TMSF) → MCI_PLAY(from=TMSF(track,0,0,0), to=TMSF(track+1,...), MCI_NOTIFY)
+   在 Win11 上没有音频 CD 时系统会返回 262(MCIERR_HARDWARE)。这里直接接管：
+     音源优先级 ① out\game\Music\*.cue + *.bin（CD 数字音轨） ② out\game\Music\TrackNN.mp3 ③ 都没有 → 返回 262（静音）
+   CD 路线：按 cue 的轨起点从 bin 里流式读 2352 字节/扇区的 PCM（44.1k/16bit/立体声，CD 为大端 → 逐字节对换）喂 waveOut。
+   MP3 路线：交给系统 MCI mpegvideo 播（系统解码器可用）。
+   播完按 MCI_NOTIFY 约定 PostMessage(MM_MCINOTIFY, MCI_NOTIFY_SUCCESSFUL, devid) 给游戏窗口。
+   ini: bgm=1（默认开） */
+#define BGM_DEVICE_ID     0xB1D0u
+#define BGM_MAX_TRACKS    64
+#define BGM_NBUF          4
+#define BGM_BUFSZ         32768
+#define MM_MCI_NOTIFY     0x03B9
+
+typedef struct { DWORD start; DWORD end; int audio; } BgmTrack;
+
+static int   g_bgm_source = 0;          /* 0=无 1=CD 2=MP3 */
+static BgmTrack g_bgm_trk[BGM_MAX_TRACKS];
+static int   g_bgm_ntrk = 0;
+static int   g_bgm_bin_sectors = 0;
+static char  g_bgm_bin[MAX_PATH];
+static char  g_bgm_music[MAX_PATH];
+static int   g_bgm_opened = 0;
+static DWORD g_bgm_fmt = 10;            /* MCI_FORMAT_TMSF */
+static int   g_bgm_playing = 0;
+static int   g_bgm_paused = 0;
+static int   g_bgm_cur_track = 0;
+static DWORD g_bgm_pos_ms = 0;          /* 当前曲目已播 ms（暂停时冻结） */
+static DWORD g_bgm_play_tick = 0;
+static DWORD g_bgm_len_ms = 0;
+static HWND  g_bgm_cb = NULL;
+static int   g_bgm_want_notify = 0;
+
+static HANDLE g_bgm_file = INVALID_HANDLE_VALUE;
+static HWAVEOUT g_bgm_wo = NULL;
+static HANDLE g_bgm_thread = NULL;
+static volatile LONG g_bgm_stop = 0;
+static WAVEHDR g_bgm_hdr[BGM_NBUF];
+static BYTE   *g_bgm_buf[BGM_NBUF];
+static LONGLONG g_bgm_read_pos = 0, g_bgm_read_end = 0;
+
+static char  g_bgm_mp3_alias[32];
+static int   g_bgm_mp3_playing = 0;
+
+static void bgm_stop(void);
+
+static DWORD bgm_read_cue(const char *cuepath)
+{
+    HANDLE h; DWORD sz, got = 0; char *buf, *line, *save;
+    char binname[MAX_PATH] = "";
+    int cur = -1;
+    DWORD i;
+
+    h = CreateFileA(cuepath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    sz = GetFileSize(h, NULL);
+    if (sz == 0 || sz > 1024 * 1024) { CloseHandle(h); return 0; }
+    buf = (char *)malloc(sz + 1);
+    if (!buf) { CloseHandle(h); return 0; }
+    ReadFile(h, buf, sz, &got, NULL);
+    CloseHandle(h);
+    buf[got] = 0;
+    g_bgm_ntrk = 0;
+    for (line = strtok_r(buf, "\r\n", &save); line; line = strtok_r(NULL, "\r\n", &save)) {
+        while (*line == ' ' || *line == '\t') line++;
+        if (!_strnicmp(line, "FILE", 4)) {
+            char *q = strchr(line, '"');
+            if (q) { char *e = strchr(q + 1, '"'); if (e) { DWORD n = (DWORD)(e - q - 1); if (n < MAX_PATH) { memcpy(binname, q + 1, n); binname[n] = 0; } } }
+        } else if (!_strnicmp(line, "TRACK", 5)) {
+            int n = atoi(line + 5);
+            int audio = (strstr(line, "AUDIO") != NULL);
+            cur = -1;
+            if (n >= 0 && n < BGM_MAX_TRACKS) {
+                cur = n;
+                g_bgm_trk[n].audio = audio;
+                g_bgm_trk[n].start = 0xFFFFFFFFu;
+                g_bgm_trk[n].end = 0;
+                if (n + 1 > g_bgm_ntrk) g_bgm_ntrk = n + 1;
+            }
+        } else if (!_strnicmp(line, "INDEX", 5) && cur >= 0) {
+            int mm, ss, ff;
+            if (sscanf(line, "INDEX %*d %d:%d:%d", &mm, &ss, &ff) == 3)
+                g_bgm_trk[cur].start = (DWORD)(mm * 60 * 75 + ss * 75 + ff);
+        }
+    }
+    free(buf);
+    if (g_bgm_ntrk == 0 || binname[0] == 0) return 0;
+    /* 填 end：每轨 end = 下一条 audio 轨起点（或文件末尾） */
+    for (i = 1; i < (DWORD)g_bgm_ntrk; i++) {
+        DWORD j;
+        if (!g_bgm_trk[i].audio || g_bgm_trk[i].start == 0xFFFFFFFFu) continue;
+        for (j = i + 1; j < (DWORD)g_bgm_ntrk; j++) {
+            if (g_bgm_trk[j].start != 0xFFFFFFFFu) { g_bgm_trk[i].end = g_bgm_trk[j].start; break; }
+        }
+        if (g_bgm_trk[i].end == 0) g_bgm_trk[i].end = (DWORD)g_bgm_bin_sectors;
+    }
+    {
+        char *slash = strrchr(cuepath, '\\');
+        DWORD n = slash ? (DWORD)(slash - cuepath + 1) : 0;
+        if (n + strlen(binname) < MAX_PATH) { memcpy(g_bgm_bin, cuepath, n); strcpy(g_bgm_bin + n, binname); }
+    }
+    return 1;
+}
+
+static void bgm_init(void)
+{
+    char dir[MAX_PATH], pat[MAX_PATH];
+    WIN32_FIND_DATAA fd;
+    HANDLE hf;
+    if (!g_bgm || g_bgm_source) return;
+    GetModuleFileNameA(NULL, dir, MAX_PATH);
+    { char *p = strrchr(dir, '\\'); if (p) *p = 0; }
+    _snprintf(g_bgm_music, sizeof(g_bgm_music), "%s\\Music", dir);
+    g_bgm_music[sizeof(g_bgm_music) - 1] = 0;
+
+    /* ① cd 镜像：Music\*.cue + 对应 bin */
+    _snprintf(pat, sizeof(pat), "%s\\*.cue", g_bgm_music);
+    hf = FindFirstFileA(pat, &fd);
+    if (hf != INVALID_HANDLE_VALUE) {
+        char cue[MAX_PATH];
+        _snprintf(cue, sizeof(cue), "%s\\%s", g_bgm_music, fd.cFileName);
+        cue[sizeof(cue) - 1] = 0;
+        g_bgm_bin_sectors = 0;
+        if (bgm_read_cue(cue)) {
+            HANDLE hb = CreateFileA(g_bgm_bin, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+            if (hb != INVALID_HANDLE_VALUE) {
+                LARGE_INTEGER li; li.QuadPart = 0;
+                LONGLONG total = 0;
+                if (GetFileSizeEx(hb, &li)) total = li.QuadPart;
+                CloseHandle(hb);
+                if (total > 0) {
+                    g_bgm_bin_sectors = (int)(total / 2352);
+                    /* 修正末轨 end */
+                    { int i; for (i = 1; i < g_bgm_ntrk; i++)
+                        if (g_bgm_trk[i].audio && g_bgm_trk[i].start != 0xFFFFFFFFu && !g_bgm_trk[i].end)
+                            g_bgm_trk[i].end = (DWORD)g_bgm_bin_sectors; }
+                    g_bgm_source = 1;
+                    shim_log("bgm: source=CD bin='%s' (%d 扇区, %d 轨)", g_bgm_bin, g_bgm_bin_sectors, g_bgm_ntrk);
+                }
+            }
+        }
+        FindClose(hf);
+    }
+    /* ② mp3：Music\Track02.mp3 起 */
+    if (!g_bgm_source) {
+        char mp3[MAX_PATH];
+        _snprintf(mp3, sizeof(mp3), "%s\\Track02.mp3", g_bgm_music);
+        if (GetFileAttributesA(mp3) != INVALID_FILE_ATTRIBUTES) {
+            g_bgm_source = 2;
+            shim_log("bgm: source=MP3 dir='%s'", g_bgm_music);
+        }
+    }
+    if (!g_bgm_source) shim_log("bgm: 没有找到 Music\\*.cue+*.bin 或 Music\\TrackNN.mp3 → 不播放 BGM");
+}
+
+static int bgm_track_exists(int t)
+{
+    if (t <= 0 || t >= g_bgm_ntrk) return 0;
+    return g_bgm_trk[t].audio && g_bgm_trk[t].start != 0xFFFFFFFFu;
+}
+
+static LONGLONG bgm_sector_bytes(DWORD sector) { return (LONGLONG)sector * 2352; }
+
+static DWORD WINAPI bgm_wave_thread(LPVOID pv)
+{
+    int i;
+    (void)pv;
+    for (;;) {
+        int wrote = 0, any = 0;
+        if (InterlockedCompareExchange(&g_bgm_stop, 0, 0)) break;
+        for (i = 0; i < BGM_NBUF; i++) {
+            if (g_bgm_hdr[i].dwBufferLength && !(g_bgm_hdr[i].dwFlags & WHDR_DONE)) { any = 1; continue; }
+            if (g_bgm_hdr[i].dwBufferLength) {
+                waveOutUnprepareHeader(g_bgm_wo, &g_bgm_hdr[i], sizeof(WAVEHDR));
+                g_bgm_hdr[i].dwBufferLength = 0;
+            }
+            if (g_bgm_read_pos >= g_bgm_read_end) continue;
+            {
+                LARGE_INTEGER li; DWORD chunk, got = 0;
+                li.QuadPart = g_bgm_read_pos;
+                SetFilePointerEx(g_bgm_file, li, NULL, FILE_BEGIN);
+                chunk = (DWORD)(g_bgm_read_end - g_bgm_read_pos);
+                if (chunk > BGM_BUFSZ) chunk = BGM_BUFSZ;
+                if (!ReadFile(g_bgm_file, g_bgm_buf[i], chunk, &got, NULL) || got == 0) { g_bgm_read_pos = g_bgm_read_end; continue; }
+                if (g_bgm_swap) { DWORD k; for (k = 0; k + 1 < got; k += 2) { BYTE t = g_bgm_buf[i][k]; g_bgm_buf[i][k] = g_bgm_buf[i][k + 1]; g_bgm_buf[i][k + 1] = t; } }
+                g_bgm_read_pos += got;
+                g_bgm_hdr[i].dwBufferLength = got;
+                waveOutPrepareHeader(g_bgm_wo, &g_bgm_hdr[i], sizeof(WAVEHDR));
+                waveOutWrite(g_bgm_wo, &g_bgm_hdr[i], sizeof(WAVEHDR));
+                wrote = 1; any = 1;
+            }
+        }
+        if (!wrote && !any && g_bgm_read_pos >= g_bgm_read_end) break;
+        Sleep(wrote ? 5 : 15);
+    }
+    /* 等最后几块播完 */
+    for (;;) {
+        int any = 0;
+        for (i = 0; i < BGM_NBUF; i++) if (g_bgm_hdr[i].dwBufferLength && !(g_bgm_hdr[i].dwFlags & WHDR_DONE)) any = 1;
+        if (!any) break;
+        Sleep(20);
+    }
+    if (g_bgm_want_notify && g_bgm_cb) PostMessageA(g_bgm_cb, MM_MCI_NOTIFY, 1 /*MCI_NOTIFY_SUCCESSFUL*/, (LPARAM)BGM_DEVICE_ID);
+    return 0;
+}
+
+static void bgm_stop(void)
+{
+    InterlockedExchange(&g_bgm_stop, 1);
+    if (g_bgm_thread) { WaitForSingleObject(g_bgm_thread, 2000); CloseHandle(g_bgm_thread); g_bgm_thread = NULL; }
+    if (g_bgm_wo) {
+        int i;
+        waveOutReset(g_bgm_wo);
+        for (i = 0; i < BGM_NBUF; i++) if (g_bgm_hdr[i].dwBufferLength) { waveOutUnprepareHeader(g_bgm_wo, &g_bgm_hdr[i], sizeof(WAVEHDR)); g_bgm_hdr[i].dwBufferLength = 0; }
+        waveOutClose(g_bgm_wo); g_bgm_wo = NULL;
+    }
+    if (g_bgm_mp3_playing && g_real_mciSendStringA) { g_real_mciSendStringA("stop bgmmp3", NULL, 0, NULL); g_real_mciSendStringA("close bgmmp3", NULL, 0, NULL); }
+    g_bgm_mp3_playing = 0;
+    g_bgm_playing = 0; g_bgm_paused = 0;
+    g_bgm_want_notify = 0; g_bgm_cb = NULL;
+    InterlockedExchange(&g_bgm_stop, 0);
+}
+
+/* 检测 CD 音轨 PCM 字节序，返回 1 = 需要按大端读并交换成小端；0 = 已是小端、直读。
+   判据：音乐相邻样点连续 → mean|Δsample|/rms 小；字节序读错时样点呈噪声 → 比值接近 1。
+   注意：本工程的 CD1.bin 是重建镜像，音频段为**小端**（真 CD-DA 应是大端），所以不能无条件交换。
+   轨起点可能有静音前导（实测轨2 约 0.30 s），要向后扫到有声音的窗口再判断。 */
+static int bgm_detect_swap(void)
+{
+    BYTE buf[8192];
+    int attempt;
+    if (g_bgm_swap_cfg >= 0) return g_bgm_swap_cfg;
+    for (attempt = 0; attempt < 96; attempt++) {          /* 最多扫 ~3 s（96 × 8192 B ≈ 1.86 s 音频） */
+        LARGE_INTEGER li;
+        DWORD got = 0;
+        double rms[2] = { 0.0, 0.0 }, dif[2] = { 0.0, 0.0 };
+        int n, i;
+        li.QuadPart = g_bgm_read_pos + (LONGLONG)attempt * 4096;   /* 步进 4096 B（半个窗口，保证重叠） */
+        SetFilePointerEx(g_bgm_file, li, NULL, FILE_BEGIN);
+        if (!ReadFile(g_bgm_file, buf, sizeof(buf), &got, NULL) || got < 4096) return 0;
+        n = (int)(got / 2);
+        for (i = 0; i < n; i++) {
+            short le = (short)(unsigned short)(buf[2 * i] | (buf[2 * i + 1] << 8));
+            short be = (short)(unsigned short)((buf[2 * i] << 8) | buf[2 * i + 1]);
+            rms[0] += (double)le * le;
+            rms[1] += (double)be * be;
+            if (i) {
+                short ple = (short)(unsigned short)(buf[2 * i - 2] | (buf[2 * i - 1] << 8));
+                short pbe = (short)(unsigned short)((buf[2 * i - 2] << 8) | buf[2 * i - 1]);
+                dif[0] += fabs((double)le - ple);
+                dif[1] += fabs((double)be - pbe);
+            }
+        }
+        rms[0] = sqrt(rms[0] / n);
+        rms[1] = sqrt(rms[1] / n);
+        if (rms[0] < 1500.0 && rms[1] < 1500.0) continue;   /* 太安静，判不准：继续往后找 */
+        dif[0] /= (n - 1);
+        dif[1] /= (n - 1);
+        {
+            double r0 = dif[0] / rms[0];   /* 小端读法的平滑度 */
+            double r1 = dif[1] / rms[1];   /* 大端读法的平滑度 */
+            double big = (r0 > r1) ? r0 : r1;
+            int swap;
+            if (fabs(r1 - r0) < 0.20 * big) continue;      /* 两种读法差不多（安静/噪声段），跳过 */
+            swap = (r1 < r0) ? 1 : 0;      /* 大端读更平滑 ⇒ 源是大端 ⇒ 需交换 */
+            shim_log("bgm: CD 字节序检测 -> %s (窗口 %d, rms_le=%.0f rms_be=%.0f 平滑度 le=%.2f be=%.2f)",
+                     swap ? "大端→交换" : "小端直读", attempt, rms[0], rms[1], r0, r1);
+            return swap;
+        }
+    }
+    shim_log("bgm: CD 字节序无法可靠判定，默认小端直读（如实际是大端 CD 镜像，设 bin\\shim.ini bgm_swap=1）");
+    return 0;
+}
+
+static void bgm_play_cd(int track, DWORD start_sec, DWORD from_off_sectors)
+{
+    WAVEFORMATEX wf;
+    DWORD tid;
+    DWORD start_sect, end_sect;
+    int i;
+    if (!bgm_track_exists(track)) { shim_log("bgm: CD 无第 %d 轨", track); return; }
+    start_sect = g_bgm_trk[track].start + from_off_sectors;
+    end_sect = g_bgm_trk[track].end;
+    if (end_sect <= start_sect) return;
+    if (g_bgm_file == INVALID_HANDLE_VALUE) {
+        g_bgm_file = CreateFileA(g_bgm_bin, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        if (g_bgm_file == INVALID_HANDLE_VALUE) { shim_log("bgm: 打不开 CD bin"); return; }
+    }
+    for (i = 0; i < BGM_NBUF; i++) { if (!g_bgm_buf[i]) g_bgm_buf[i] = (BYTE *)malloc(BGM_BUFSZ); ZeroMemory(&g_bgm_hdr[i], sizeof(WAVEHDR)); g_bgm_hdr[i].lpData = (LPSTR)g_bgm_buf[i]; }
+    ZeroMemory(&wf, sizeof(wf));
+    wf.wFormatTag = WAVE_FORMAT_PCM; wf.nChannels = 2; wf.nSamplesPerSec = 44100;
+    wf.wBitsPerSample = 16; wf.nBlockAlign = 4; wf.nAvgBytesPerSec = 176400;
+    if (waveOutOpen(&g_bgm_wo, WAVE_MAPPER, &wf, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) { shim_log("bgm: waveOutOpen 失败"); g_bgm_wo = NULL; return; }
+    InterlockedExchange(&g_bgm_stop, 0);
+    g_bgm_read_pos = bgm_sector_bytes(start_sect);
+    g_bgm_read_end = bgm_sector_bytes(end_sect);
+    g_bgm_swap = bgm_detect_swap();
+    g_bgm_playing = 1; g_bgm_paused = 0;
+    g_bgm_cur_track = track;
+    g_bgm_len_ms = (DWORD)(((LONGLONG)(end_sect - start_sect)) * 1000 / 75);
+    g_bgm_pos_ms = 0; g_bgm_play_tick = GetTickCount();
+    g_bgm_thread = CreateThread(NULL, 0, bgm_wave_thread, NULL, 0, &tid);
+    shim_log("bgm: CD 播放 轨%d (%lu..%lu 扇区, %lu ms)", track, (unsigned long)start_sect, (unsigned long)end_sect, (unsigned long)g_bgm_len_ms);
+}
+
+static void bgm_play_mp3(int track)
+{
+    char path[MAX_PATH], cmd[1024], ret[256];
+    int attempt;
+    if (!g_real_mciSendStringA) return;
+    _snprintf(path, sizeof(path), "%s\\Track%02d.mp3", g_bgm_music, track);
+    path[sizeof(path) - 1] = 0;
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) { shim_log("bgm: 没有 %s", path); return; }
+    _snprintf(g_bgm_mp3_alias, sizeof(g_bgm_mp3_alias), "bgmmp3");
+    /* 先清掉可能残留的 alias（游戏会在切歌时快速 CLOSE→OPEN，MCI 偶尔还没释放完） */
+    g_real_mciSendStringA("stop bgmmp3", NULL, 0, NULL);
+    g_real_mciSendStringA("close bgmmp3", NULL, 0, NULL);
+    _snprintf(cmd, sizeof(cmd), "open \"%s\" type mpegvideo alias bgmmp3", path);
+    for (attempt = 0; attempt < 4; attempt++) {
+        int rc;
+        ret[0] = 0;
+        rc = g_real_mciSendStringA(cmd, ret, sizeof(ret), NULL);
+        if (rc == 0) break;
+        Sleep(80);
+    }
+    if (attempt >= 4) { shim_log("bgm: MP3 open 失败 rc ret='%s' path='%s'", ret, path); return; }
+    g_real_mciSendStringA("set bgmmp3 time format milliseconds", NULL, 0, NULL);
+    ret[0] = 0;
+    g_real_mciSendStringA("status bgmmp3 length", ret, sizeof(ret), NULL);
+    g_bgm_len_ms = (DWORD)atol(ret);
+    if (g_real_mciSendStringA("play bgmmp3 from 0", NULL, 0, NULL) != 0) { g_real_mciSendStringA("close bgmmp3", NULL, 0, NULL); shim_log("bgm: MP3 play 失败"); return; }
+    g_bgm_mp3_playing = 1; g_bgm_playing = 1; g_bgm_paused = 0;
+    g_bgm_cur_track = track; g_bgm_pos_ms = 0; g_bgm_play_tick = GetTickCount();
+    InterlockedExchange(&g_bgm_stop, 0);
+    shim_log("bgm: MP3 播放 轨%d (%lu ms) '%s'", track, (unsigned long)g_bgm_len_ms, path);
+}
+
+static void bgm_play(int track, DWORD from_off_sectors, DWORD to_flags, HWND cb, int notify)
+{
+    if (!g_bgm_source) return;
+    bgm_stop();
+    if (notify) { g_bgm_cb = cb; g_bgm_want_notify = 1; }
+    (void)to_flags;
+    if (g_bgm_source == 1) bgm_play_cd(track, 0, from_off_sectors);
+    else bgm_play_mp3(track);
+}
+
+/* MCI 模拟：返回 1 表示已处理 */
+static int bgm_mci(UINT id, UINT msg, DWORD_PTR p1, DWORD_PTR p2, UINT *rc_out)
+{
+    if (!g_bgm) return 0;
+    if (msg == 0x0803 /* MCI_OPEN */ && p2) {
+        MCI_OPEN_PARMSA *op = (MCI_OPEN_PARMSA *)(UINT_PTR)p2;
+        UINT devtype = (UINT)(UINT_PTR)op->lpstrDeviceType;
+        int is_cd = ((p1 & 0x1000) && devtype == 0x204);   /* MCI_OPEN_TYPE_ID + CD-Audio */
+        if (!is_cd) return 0;
+        op->wDeviceID = (MCIDEVICEID)BGM_DEVICE_ID;
+        g_bgm_opened = 1;
+        *rc_out = 0;
+        shim_log("bgm: MCI_OPEN CD-Audio 已接管 -> id=0x%X", BGM_DEVICE_ID);
+        return 1;
+    }
+    if (id != (UINT)BGM_DEVICE_ID) return 0;
+    switch (msg) {
+    case 0x080D: /* MCI_SET */
+        if (p2 && !IsBadReadPtr((void *)(UINT_PTR)p2, sizeof(MCI_SET_PARMS))) {
+            MCI_SET_PARMS *sp = (MCI_SET_PARMS *)(UINT_PTR)p2;
+            if (sp->dwTimeFormat != 0xFFFFFFFFu) g_bgm_fmt = sp->dwTimeFormat;
+        }
+        *rc_out = 0; return 1;
+    case 0x0806: { /* MCI_PLAY */
+        int track = 2, notify = 0; DWORD from = 0, to = 0, off = 0;
+        HWND cb = NULL;
+        if (p2 && !IsBadReadPtr((void *)(UINT_PTR)p2, sizeof(MCI_PLAY_PARMS))) {
+            MCI_PLAY_PARMS *pp = (MCI_PLAY_PARMS *)(UINT_PTR)p2;
+            cb = (HWND)(UINT_PTR)pp->dwCallback;
+            if (p1 & 0x4 /* MCI_FROM */) {
+                from = (DWORD)pp->dwFrom;
+                if (g_bgm_fmt == 10 /* TMSF */) {
+                    track = (int)(from & 0xFF);
+                    off = (((from >> 8) & 0xFF) * 60 + ((from >> 16) & 0xFF)) * 75 + ((from >> 24) & 0xFF);
+                } else track = 2;
+            }
+            if (p1 & 0x8 /* MCI_TO */) to = (DWORD)pp->dwTo;
+        }
+        notify = (p1 & 0x1) != 0;   /* MCI_NOTIFY */
+        if (g_bgm_source) { bgm_play(track, off, to, cb, notify); *rc_out = 0; }
+        else { *rc_out = 262; shim_log("bgm: 无音源 → MCIERR_HARDWARE(262)，静音"); }
+        return 1;
+    }
+    case 0x0808: /* MCI_STOP */
+        bgm_stop(); *rc_out = 0; return 1;
+    case 0x0809: /* MCI_PAUSE */
+        if (g_bgm_wo) waveOutPause(g_bgm_wo);
+        if (g_bgm_mp3_playing && g_real_mciSendStringA) g_real_mciSendStringA("pause bgmmp3", NULL, 0, NULL);
+        g_bgm_paused = 1; g_bgm_pos_ms = GetTickCount() - g_bgm_play_tick;
+        *rc_out = 0; return 1;
+    case 0x0807: /* MCI_SEEK */
+        *rc_out = 0; return 1;
+    case 0x0804: /* MCI_CLOSE */
+        bgm_stop(); g_bgm_opened = 0; *rc_out = 0; return 1;
+    case 0x0814: { /* MCI_STATUS */
+        MCI_STATUS_PARMS *st;
+        if (!p2 || IsBadReadPtr((void *)(UINT_PTR)p2, sizeof(MCI_STATUS_PARMS))) { *rc_out = 274; return 1; }
+        st = (MCI_STATUS_PARMS *)(UINT_PTR)p2;
+        {
+            DWORD item = (DWORD)st->dwItem;
+            if (item & 0x100 /* MCI_STATUS_ITEM */) {
+                DWORD kind = item & 0xFF;
+                switch (kind) {
+                case 0x1: st->dwReturn = g_bgm_len_ms; break;          /* LENGTH */
+                case 0x2: st->dwReturn = (g_bgm_paused) ? g_bgm_pos_ms : (g_bgm_playing ? (GetTickCount() - g_bgm_play_tick) : 0); break; /* POSITION */
+                case 0x3: { int i, n = 0; for (i = 1; i < g_bgm_ntrk; i++) if (bgm_track_exists(i)) n++; st->dwReturn = n; } break; /* NUMBER_OF_TRACKS */
+                case 0x4: st->dwReturn = g_bgm_playing ? (g_bgm_paused ? 0x20D : 0x20E) : 0x20F; break; /* MODE */
+                case 0x5: st->dwReturn = (g_bgm_source != 0); break;   /* MEDIA_PRESENT */
+                case 0x6: st->dwReturn = g_bgm_fmt; break;             /* TIME_FORMAT */
+                case 0x7: st->dwReturn = 1; break;                     /* READY */
+                case 0x8: st->dwReturn = (DWORD)g_bgm_cur_track; break;/* CURRENT_TRACK */
+                default: st->dwReturn = 0; break;
+                }
+            } else st->dwReturn = 0;
+        }
+        *rc_out = 0; return 1;
+    }
+    case 0x080B: /* MCI_GETDEVCAPS */
+        if (p2 && !IsBadReadPtr((void *)(UINT_PTR)p2, sizeof(MCI_GETDEVCAPS_PARMS))) {
+            MCI_GETDEVCAPS_PARMS *gp = (MCI_GETDEVCAPS_PARMS *)(UINT_PTR)p2;
+            gp->dwReturn = 1;
+        }
+        *rc_out = 0; return 1;
+    default:
+        *rc_out = 0; return 1;   /* 其它 CD 设备消息一律假成功 */
+    }
+}
+
 static void install_window(HWND hwnd)
 {
     if (!hwnd) return;
@@ -671,11 +1246,18 @@ static void install_window(HWND hwnd)
     }
 
     if (!g_in_ready && (g_input || g_skip_intro)) { input_init(); SetTimer(hwnd, 0x5A17, 500, NULL); }
+    /* 主线程 EIP 采样（诊断卡死用） */
+    if (g_watchdog && g_main_tid == 0) {
+        g_main_tid = GetCurrentThreadId();
+        start_watchdog();
+    }
 
     /* IAT 补丁放在窗口创建后做：DllMain 里 LoadLibrary(_inmm.dll) 会拖慢启动（实测片头变慢） */
     if (!g_iat_patched) {
         g_iat_patched = 1;
         patch_gdi_iat();
+        if (g_bgm || g_mci_log) patch_mci_log_iat();
+        if (g_bgm) bgm_init();
     }
 
     if (g_windowed && !g_win_resized) {
@@ -840,6 +1422,130 @@ static BOOL WINAPI shim_DrawDibDraw(HDRAWDIB hdd, HDC hdc, int xDst, int yDst, i
 }
 
 /* 给游戏 exe 的导入表打补丁（只动 gdi32 两个函数 + msvfw32!DrawDibDraw） */
+/* ============================ MCI 调用日志（诊断用） ============================ */
+static int g_mci_nlog[64];
+
+static int mci_should_log(UINT msg)
+{
+    int k = (int)((msg >> 2) & 0x3F);
+    int n = ++g_mci_nlog[k];
+    return (n <= 8) || ((n % 250) == 0);
+}
+
+static UINT WINAPI shim_mciSendCommandA(UINT id, UINT msg, DWORD_PTR p1, DWORD_PTR p2)
+{
+    UINT rc;
+    if (g_bgm) {
+        UINT brc = 0;
+        if (bgm_mci(id, msg, p1, p2, &brc)) {
+            if (g_mci_log) shim_log("mci: [bgm] cmd=0x%04X id=0x%X -> %u", msg, id, brc);
+            return brc;
+        }
+    }
+    if (msg == 0x0803 /* MCI_OPEN */) {
+        MCI_OPEN_PARMSA *op = (MCI_OPEN_PARMSA *)(UINT_PTR)p2;
+        shim_log("mci: OPEN flags=0x%08lX p2=0x%08lX", (unsigned long)p1, (unsigned long)p2);
+        if (op && !IsBadReadPtr(op, sizeof(MCI_OPEN_PARMSA))) {
+            shim_log("mci:   devtypeRaw=0x%08lX", (unsigned long)(UINT_PTR)op->lpstrDeviceType);
+            if (!(p1 & 0x1000) && op->lpstrDeviceType && !IsBadReadPtr(op->lpstrDeviceType, 1))
+                shim_log("mci:   devtype='%s'", op->lpstrDeviceType);
+            if (op->lpstrElementName && !IsBadReadPtr(op->lpstrElementName, 1))
+                shim_log("mci:   elem='%s'", op->lpstrElementName);
+            if (op->lpstrAlias && !IsBadReadPtr(op->lpstrAlias, 1))
+                shim_log("mci:   alias='%s'", op->lpstrAlias);
+        } else {
+            shim_log("mci:   parms pointer unreadable");
+        }
+    } else if (mci_should_log(msg)) {
+        shim_log("mci: cmd=0x%04X id=%u p1=0x%08lX p2=0x%08lX", msg, id,
+                 (unsigned long)p1, (unsigned long)p2);
+        if (msg == 0x080D /* MCI_SET */ && p2 && !IsBadReadPtr((void *)(UINT_PTR)p2, sizeof(MCI_SET_PARMS))) {
+            MCI_SET_PARMS *sp = (MCI_SET_PARMS *)(UINT_PTR)p2;
+            shim_log("mci:   SET fmt=0x%lX audio=%lu",
+                     (unsigned long)sp->dwTimeFormat, (unsigned long)sp->dwAudio);
+        } else if (msg == 0x0806 /* MCI_PLAY */ && p2 && !IsBadReadPtr((void *)(UINT_PTR)p2, sizeof(MCI_PLAY_PARMS))) {
+            MCI_PLAY_PARMS *pp = (MCI_PLAY_PARMS *)(UINT_PTR)p2;
+            shim_log("mci:   PLAY from=0x%08lX to=0x%08lX cb=0x%08lX",
+                     (unsigned long)pp->dwFrom, (unsigned long)pp->dwTo, (unsigned long)pp->dwCallback);
+        } else if (msg == 0x0814 /* MCI_STATUS */ && p2 && !IsBadReadPtr((void *)(UINT_PTR)p2, sizeof(MCI_STATUS_PARMS))) {
+            MCI_STATUS_PARMS *st = (MCI_STATUS_PARMS *)(UINT_PTR)p2;
+            shim_log("mci:   STATUS item=0x%lX ret=0x%lX",
+                     (unsigned long)st->dwItem, (unsigned long)st->dwReturn);
+        }
+    }
+    rc = g_real_mciSendCommandA ? g_real_mciSendCommandA(id, msg, p1, p2) : (UINT)-1;
+    if (msg == 0x0803 || msg == 0x0806 /* MCI_PLAY */ || msg == 0x0804 /* MCI_CLOSE */ ||
+        msg == 0x0808 /* MCI_STOP */ || mci_should_log(msg))
+        shim_log("mci:   -> rc=%u (0x%X)", rc, rc);
+    return rc;
+}
+
+static UINT WINAPI shim_mciSendStringA(LPCSTR cmd, LPSTR ret, UINT len, HWND cb)
+{
+    UINT rc;
+    shim_log("mci: string '%s'", cmd ? cmd : "(null)");
+    rc = g_real_mciSendStringA ? g_real_mciSendStringA(cmd, ret, len, cb) : (UINT)-1;
+    shim_log("mci:   -> rc=%u ret='%s'", rc, (ret && len) ? ret : "");
+    return rc;
+}
+
+static void patch_mci_log_iat(void)
+{
+    BYTE *base = (BYTE *)GetModuleHandleW(NULL);
+    IMAGE_DOS_HEADER *dos;
+    IMAGE_NT_HEADERS32 *nt;
+    IMAGE_DATA_DIRECTORY *dir;
+    IMAGE_IMPORT_DESCRIPTOR *imp;
+    HMODULE mm;
+    int n = 0;
+
+    if (!base) return;
+    dos = (IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return;
+    nt = (IMAGE_NT_HEADERS32 *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return;
+    dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir->VirtualAddress) return;
+
+    mm = LoadLibraryW(L"winmm.dll");
+    if (!mm) { shim_log("mci: LoadLibrary(winmm) failed"); return; }
+    if (!g_real_mciSendCommandA)
+        g_real_mciSendCommandA = (UINT (WINAPI *)(UINT, UINT, DWORD_PTR, DWORD_PTR))
+                                 GetProcAddress(mm, "mciSendCommandA");
+    if (!g_real_mciSendStringA)
+        g_real_mciSendStringA = (UINT (WINAPI *)(LPCSTR, LPSTR, UINT, HWND))
+                                GetProcAddress(mm, "mciSendStringA");
+
+    imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress);
+    for (; imp->Name; imp++) {
+        const char *dll = (const char *)(base + imp->Name);
+        IMAGE_THUNK_DATA32 *thunk, *iat;
+        if (_stricmp(dll, "winmm.dll") != 0) continue;
+        thunk = (IMAGE_THUNK_DATA32 *)(base + imp->OriginalFirstThunk);
+        iat   = (IMAGE_THUNK_DATA32 *)(base + imp->FirstThunk);
+        if (!thunk || !iat) continue;
+        for (; thunk->u1.AddressOfData; thunk++, iat++) {
+            IMAGE_IMPORT_BY_NAME *nm;
+            DWORD old;
+            const char *fn;
+            void *repl = NULL;
+            if (IMAGE_SNAP_BY_ORDINAL32(thunk->u1.Ordinal)) continue;
+            nm = (IMAGE_IMPORT_BY_NAME *)(base + thunk->u1.AddressOfData);
+            fn = (const char *)nm->Name;
+            if (!strcmp(fn, "mciSendCommandA") && g_real_mciSendCommandA) repl = (void *)shim_mciSendCommandA;
+            else if (!strcmp(fn, "mciSendStringA") && g_real_mciSendStringA) repl = (void *)shim_mciSendStringA;
+            if (!repl) continue;
+            if (VirtualProtect(iat, 4, PAGE_READWRITE, &old)) {
+                iat->u1.Function = (DWORD)(ULONG_PTR)repl;
+                VirtualProtect(iat, 4, old, &old);
+                n++;
+                shim_log("mci: IAT winmm!%s patched", fn);
+            }
+        }
+    }
+    shim_log("mci: log IAT patched (%d entries)", n);
+}
+
 static void patch_gdi_iat(void)
 {
     BYTE *base = (BYTE *)GetModuleHandleW(NULL);
@@ -978,6 +1684,8 @@ static void patch_all_modules_gdi(void)
  */
 static void patch_inmm_iat(void)
 {
+    if (g_mci_log) { shim_log("inmm: skipped (mci_log=1 is active)"); return; }
+    if (g_bgm) { shim_log("inmm: skipped (bgm=1 CD/MP3 emulation active)"); return; }
     BYTE *base = (BYTE *)GetModuleHandleW(NULL);
     IMAGE_DOS_HEADER *dos;
     IMAGE_NT_HEADERS32 *nt;

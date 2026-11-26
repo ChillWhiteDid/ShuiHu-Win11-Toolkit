@@ -16,7 +16,7 @@
 - 未导入注册表时运行 `ShuiHu.exe`：`#32770` 对话框，标题 `_inmm.dll`，正文
   「注册表信息无效. 请退出程序并运行 _inmmcnf.exe.」，只有一个「确定」按钮。
 - 原始抓取：`out\p0-windows.txt`
-- 处置：`reg import ..\ShuiHu\音乐环境注册.reg` → 写 `HKCU\Software\irori\_inmm.dll`（仅当前用户，卸载=删该键）。
+- 处置：`reg import ..\ShuiHu_Patched\音乐环境注册.reg` → 写 `HKCU\Software\irori\_inmm.dll`（仅当前用户，卸载=删该键）。
 - 导入后再运行：正常出窗口，**不再有弹窗**。
 
 ## 3. DirectDraw 探针（不启动游戏）

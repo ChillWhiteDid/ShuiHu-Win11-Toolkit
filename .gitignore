@@ -14,7 +14,7 @@
 /bin/dump/
 
 # ---------- 游戏本体副本：314 MB、第三方版权，只在本地 out\game\ 运行 ----------
-# 由 tools\observe-copy.ps1 从 ..\ShuiHu\ 复制而来，绝不入库
+# 由 tools\observe-copy.ps1 从 ..\ShuiHu_ORI\ + ..\ShuiHu_Patched\ 复制/合并而来，绝不入库
 /out/game/
 
 # ---------- 本机注册表备份（安装前快照，指回本机绝对路径，只在本机有意义） ----------

@@ -17,7 +17,7 @@ if not exist "%GCC%" (
 )
 
 echo [1/2] compiling src\shim.c ...
-"%GCC%" -O2 -Wall -shared -static-libgcc -o "%ROOT%\bin\ShuiHuDDraw.dll" "%ROOT%\src\shim.c" -Wl,--kill-at -luser32 -lgdi32
+"%GCC%" -O2 -Wall -shared -static-libgcc -o "%ROOT%\bin\ShuiHuDDraw.dll" "%ROOT%\src\shim.c" -Wl,--kill-at -luser32 -lgdi32 -lwinmm -lm
 if errorlevel 1 (
   echo [FAIL] compile error
   exit /b 1

@@ -14,11 +14,12 @@
 >
 > **片头**：正常播放（约 113 s）。`bin\shim.ini` 的 `skip_intro=1` 可自动跳过片头（约 3 s），但**打断片头后鼠标输入会失效**，只适合截图/冒烟，不要用于正常游玩。
 >
-> **音乐（BGM）**：原版 `ShuiHu_org.exe` 走 WINMM，Win11 上播不了 MP3 → 无声。要 BGM 请启动 **`out\game\ShuiHu.exe`**（游戏自带的 InMM 改版，目录里 `_inmm.dll`/`_inmmserv.exe`/`音乐环境注册.reg` 齐全，`tools\install.ps1` 会导入注册表）。注意 InMM 版片头会明显变慢（音频层初始化），进标题后就正常了。
->
-> **可玩**：中间层把窗口消息翻译成游戏输入事件（鼠标/键盘），标题 → 新遊戲 → 建角（可输入姓名）→ 確定 → **第一关正常运行**（地图/单位/头像/对白；证据 `out\shots\level1-loaded.png`）。
-> 文档：`doc\中间层可行性报告.md`（结论/证据/接口清单）、`doc\V1-运行说明.md`（安装/运行/验收/排障）、
-> `doc\进度与续跑清单.md`（状态快照 + 续跑清单）。
+> **音乐（BGM）已实现（2026-11-26）**：原版游戏是**拿 CD 音轨当 BGM**（MCI 打开 CD-Audio）。中间层现在**接管 CD-Audio MCI 自己播**，音源优先级：
+> ① `out\game\Music\` 里的 **CD 镜像（`*.cue` + cue 指向的 `*.bin`）** → 按 cue 轨表直接读 CD-DA PCM 播放（最忠实，推荐）；
+> ② 没有 CD 镜像时用 **`Music\TrackNN.mp3`**（系统 MCI 解码播放）；
+> ③ 两者都没有 → **静音**（返回 262，与原版无光盘行为一致，不卡游戏）。
+> 音乐文件需**用户自备**放进 `out\game\Music\`（第三方版权，**不入代码仓库**）。开关：`bin\shim.ini` 的 `bgm=1`（默认）。
+> 验收证据：`out\bgm-playback-evidence.md`（三场景实测峰值 100% / 84.6% / 0%）。
 
 ## 一句话结论
 
@@ -37,9 +38,8 @@ cd ShuiHu-Win11-Layer
 
 build\build-shim.bat                                                # 编译 bin\ShuiHuDDraw.dll
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1      # HKCU 注册（免管理员）
-reg import ..\ShuiHu\音乐环境注册.reg                                # 可选：ShuiHu.exe 的 InMM 音乐层
-
-.\out\game\ShuiHu_org.exe                                          # 直接跑原版
+tools\start-game.ps1                                              # 启动（自动选 exe＋BGM 前置检查；-NoStart 只看结果）
+# 音乐：把原版 CD 镜像（CD1.cue+CD1.bin）或 TrackNN.mp3 放进 out\game\Music\（bgm=1 自动生效）
 
 powershell ... -File tools\smoke-v1.ps1 -Sec 30 -ExpectDump        # 冒烟验收
 powershell ... -File tools\uninstall.ps1                           # 一键卸载
@@ -69,9 +69,10 @@ ShuiHu-Win11-Layer\
 │  └─ capture-copy.ps1         跨进程 PrintWindow 抓图（注意可能阻塞，优先用 dump）
 ├─ probe\                      DirectDraw 探针（证明 8bpp 设不了）
 └─ out\
-   ├─ baseline-sha256.txt      原目录 609 文件哈希基线
+   ├─ baseline-sha256.txt      CD 原版基线（ShuiHu_ORI 530 文件）
+   ├─ baseline-sha256.host609.txt  旧宿主基线（609 文件，历史对照）
    ├─ p0-evidence.md           P0 证据索引
-   ├─ game\                    游戏副本（609 文件 / 314 MB）——只在这里运行
+   ├─ game\                    游戏副本（530 文件 / 270 MB = ShuiHu_ORI 原盘副本，与基线逐字节一致）——只在这里运行
    ├─ shots\                   从 dump 转出的 PNG 预览（已见原版 logo）
    └─ ddraw-funcs\             REA 反编译的 28 个图形函数
 ```
@@ -91,8 +92,9 @@ ShuiHu-Win11-Layer\
 
 ## 约定
 
-- **只在 `out\game\` 副本上运行**；原目录 `..\ShuiHu\` 只读，哈希基线在 `out\baseline-sha256.txt`。
-- `ShuiHu.exe`（InMM 版，需 InMM 注册表）与 `ShuiHu.org`（原生 WINMM 版）都可跑；调试用 `.org` 更省事。
+- **只在 `out\game\` 副本上运行**；原版基准 `..\ShuiHu_ORI\` 只读（= CD 原盘 530 文件，`ShuiHu.EXE` 为未打补丁原版），哈希基线 `out\baseline-sha256.txt`；旧的宿主 609 文件基线保留为 `out\baseline-sha256.host609.txt`。
+- **exe 选择（中间层按原版开发）**：优先 `out\game\ShuiHu_org.exe`（原版）→ 没有则把 `ShuiHu.org` 复制成 `ShuiHu_org.exe` → 再没有用 `ShuiHu.exe`。干净副本 `out\game` 里只有 `ShuiHu.exe`（= CD 原版，未打补丁），自动选择会落到它；`tools\start-game.ps1` 与全部测试脚本都按这个顺序自动选。
+- 补丁版与原始版游戏代码完全相同（只差导入表 22 字节）；中间层的 DirectDraw/窗口/补丁/输入/BGM 对两者一致。**BGM 由中间层自己播**：优先 `Music\*.cue+*.bin`（CD 音轨），其次 `Music\TrackNN.mp3`，都没有则静音（详见 `doc\V1-运行说明.md` §9.2 与 `out\bgm-playback-evidence.md`）。
 - `.bat` 纯 ASCII；`.ps1` UTF-8 **带 BOM**（PowerShell 5.1）；`.c/.h` UTF-8。
 - 系统级改动只写 `HKCU`（InMM 注册表、CLSID 覆盖），卸载脚本一键还原。
 
