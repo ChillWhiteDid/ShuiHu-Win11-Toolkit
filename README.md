@@ -6,6 +6,11 @@
 
 **仓库不含**（由 `.gitignore` 忽略，需自备）：原版游戏本体、音乐/CD 镜像、编译产物、运行日志、帧导出、临时目录。
 
+**详细文档**：
+
+- [`doc/中间层说明.md`](doc/中间层说明.md)——运行、实现原理、输入链路、BGM、已知限制、排障等全部细节
+- [`doc/BGM与F11验收证据.md`](doc/BGM与F11验收证据.md)——BGM / F11 的完整取证记录
+
 # 快速开始：哪里存放原版游戏，哪里放音乐文件或者原版镜像，怎么运行游戏
 
 ## 0. 前置条件
@@ -112,14 +117,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke-v1.ps1 -Sec 45 -
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\autoplay-test.ps1                  # 全自动：标题→建角→第一关
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\uninstall.ps1                      # 卸载（还原系统 ddraw）
 ```
+验收证据：`doc\BGM与F11验收证据.md`（BGM / F11 的实测记录）与 `out\shots\`（15 张关键截图）。
 
 # 目录结构说明
 
 ```
 ShuiHu-Win11-Layer\
 ├─ README.md                       本文件
-├─ doc\                            文档（中间层说明：运行 / 实现 / 排障）
-│  └─ 中间层说明.md               运行 / 实现原理 / 输入链路 / BGM / 已知限制 / 排障
+├─ doc\                            文档
+│  ├─ 中间层说明.md               运行 / 实现原理 / 输入链路 / BGM / 已知限制 / 排障
+│  └─ BGM与F11验收证据.md         BGM 与 F11 的完整取证记录
 ├─ src\shim.c                      中间层源码（COM 替身 + 8bpp→32bpp + 窗口子类化 + 输入 + BGM）
 ├─ bin\
 │  ├─ shim.ini                     配置：exe 白名单 / 窗口 / 缩放 / BGM / 补丁 / 诊断（入库）
@@ -140,12 +147,9 @@ ShuiHu-Win11-Layer\
 │                                  诊断 / 取证脚本
 ├─ probe\
 │  └─ probe.c                      DirectDraw 探针源码（证明 Win11 设不了 8bpp）
-└─ out\                            运行目录 + 证据（大文件均被 .gitignore 忽略）
+└─ out\                            运行目录（证据文档见 doc\；大文件均被 .gitignore 忽略）
    ├─ baseline-sha256.txt          CD 原版基线（530 文件 SHA-256）
-   ├─ p0-evidence.md / p0-observe-*.txt / p0-windows.txt   P0 崩溃取证
-   ├─ bgm-playback-evidence.md     BGM 验收证据
-   ├─ f11-evidence.md              F11 跳关取证
-   ├─ shots\                       关键截图（13 张）
+   ├─ shots\                       关键截图（15 张）
    ├─ game\                        ★ 原版游戏副本 + Music（自备，不入库）
    ├─ tmp\                         构建/调试临时目录（不入库）
    └─ backup\                      注册表备份（不入库）

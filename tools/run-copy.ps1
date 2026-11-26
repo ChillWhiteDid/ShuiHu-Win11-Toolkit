@@ -8,7 +8,7 @@
 
   用法：
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-copy.ps1
-    powershell ... -File tools\run-copy.ps1 -WaitSec 15 -OutFile out\p0-windows.txt
+    powershell ... -File tools\run-copy.ps1 -WaitSec 15 -OutFile out\tmp\run-copy.txt
 
   退出码：0 = 已抓到窗口并归档；2 = 进程没起来；3 = 起来了但没有任何窗口；4 = 脚本内部异常
 #>
@@ -24,7 +24,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $game = Join-Path $root 'out\game'
 $exe  = Join-Path $game $Exe
-if ([string]::IsNullOrEmpty($OutFile)) { $OutFile = Join-Path $root 'out\p0-windows.txt' }
+if ([string]::IsNullOrEmpty($OutFile)) { $OutFile = Join-Path $root 'out\tmp\run-copy.txt' }
+$null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutFile)
 
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "MISSING: $exe"; exit 2 }
 
@@ -145,7 +146,7 @@ if (-not $exited) {
 }
 
 $report = New-Object System.Collections.Generic.List[string]
-$report.Add('# p0-windows.txt - run-copy.ps1 抓取记录')
+$report.Add('# run-copy.txt - run-copy.ps1 抓取记录')
 $report.Add(('exe            : {0}' -f $exe))
 $report.Add(('workdir        : {0}' -f $game))
 $report.Add(('pid            : {0}' -f $pid_))

@@ -21,7 +21,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $game = Join-Path $root 'out\game'
 $exe  = Join-Path $game $Exe
-if ([string]::IsNullOrEmpty($OutFile)) { $OutFile = Join-Path $root ('out\p0-observe-' + [IO.Path]::GetFileNameWithoutExtension($Exe) + '.txt') }
+if ([string]::IsNullOrEmpty($OutFile)) { $OutFile = Join-Path $root ('out\tmp\observe-' + [IO.Path]::GetFileNameWithoutExtension($Exe) + '.txt') }
+$null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutFile)
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "MISSING: $exe"; exit 2 }
 
 $cs = @'
