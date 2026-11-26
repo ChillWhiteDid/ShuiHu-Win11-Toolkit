@@ -77,7 +77,7 @@ static int   g_avi_active = 0;    /* 1 = 片头 AVI 模式（320x240x24），画
 static DWORD g_patch_grp = 1;
 static DWORD g_input = 1;        /* 1 = 把窗口消息翻译成游戏输入事件（输入注入） */
 static DWORD g_click_inject = 1;  /* 1 = 鼠标点击注入事件；0 = 只记录（诊断游戏自身是否处理鼠标） */
-static DWORD g_rclick_inject = 1;  /* 1 = 右键注入 0xF10D（跳过片头/取消菜单）；游戏自身不处理右键 */
+static DWORD g_rclick_inject = 0;  /* 0 = 右键交给游戏自己处理（默认）；1 = shim 额外注入 0xF10D（旧行为，会一次右键两个事件） */
 static DWORD g_mouse_inject = 0;  /* 0 = 鼠标交给游戏自己处理（默认，避免一次点击变两次）；1 = 旧行为（shim 注入） */
 static DWORD g_skip_intro = 0;   /* 1 = 自动快进片头（ini skip_intro，测试用） */
 static DWORD g_skip_until = 0;   /* 快进截止 tick */
@@ -142,9 +142,10 @@ static void load_config(HMODULE self)
 
     n = GetPrivateProfileStringW(L"shim", L"patch_grp", L"1", buf, 512, ini);
     g_patch_grp = (n > 0 && buf[0] == L'0') ? 0 : 1;
-    /* rclick_inject=1（默认）：右键 = 0xF10D（跳过片头/取消）；游戏自身不处理右键，不会重复 */
-    n = GetPrivateProfileStringW(L"shim", L"rclick_inject", L"1", buf, 512, ini);
-    g_rclick_inject = (n > 0 && buf[0] == L'0') ? 0 : 1;
+    /* rclick_inject：0=交给游戏（默认） / 1=shim 注入且转发（旧，双事件） / 2=吞原生+只注入一条（兜底） */
+    n = GetPrivateProfileStringW(L"shim", L"rclick_inject", L"0", buf, 512, ini);
+    g_rclick_inject = (n > 0) ? (DWORD)wcstol(buf, NULL, 10) : 0;
+    if (g_rclick_inject > 2) g_rclick_inject = 2;
 
     /* mouse_inject=0（默认）：鼠标完全交给游戏自己处理；=1 旧行为（shim 额外注入，会一次点击两次） */
     n = GetPrivateProfileStringW(L"shim", L"mouse_inject", L"0", buf, 512, ini);
@@ -566,9 +567,27 @@ static LRESULT CALLBACK shim_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         if (g_in_ready && g_mouse_inject) input_click(h, lp);
         break;
     case WM_RBUTTONDOWN:
-    case WM_RBUTTONDBLCLK:          /* 右键 = 0xF10D：片头跳过（按两下）/ 菜单取消 */
-        /* AVI 播放中不注入右键：实测用 0xF10D 打断 AVI 会让之后鼠标失效（输入状态坏了），只能让它播完 */
-        if (g_in_ready && g_rclick_inject && !g_avi_active) input_rclick(h, lp);
+    case WM_RBUTTONDBLCLK:
+        /* 右键三种模式（rclick_inject）：
+           0 = 交给游戏自己处理（默认；游戏内部会把右键变成 0xF10D）
+           1 = shim 注入 0xF10D 且消息照常转发（旧行为：一次右键两个事件 → 动作菜单关不掉）
+           2 = 吞掉原生右键 + 只注入一条 0xF10D（保证「一次右键 = 一个事件」的兜底方案）
+           AVI 期间一律不注入（打断片头会破坏后续输入）。 */
+        if (!g_in_ready) break;
+        if (g_rclick_inject == 2) {
+            if (!g_avi_active) input_rclick(h, lp);
+            return 0;                       /* 关键：不转发，保证只产生一条事件 */
+        }
+        if (g_rclick_inject == 1 && !g_avi_active) {
+            input_rclick(h, lp);
+        } else {
+            int cx, cy;
+            input_from_lparam(h, lp, &cx, &cy);
+            shim_log("input: rclick %d,%d (native only, not injected)", cx, cy);
+        }
+        break;
+    case WM_RBUTTONUP:
+        if (g_in_ready && g_rclick_inject == 2) return 0;   /* 模式 2 连 UP 一起吞，避免游戏把它再算一次 */
         break;
     case WM_CHAR:
         if (g_in_ready) input_enqueue((DWORD)(wp & 0xFF));
@@ -1345,6 +1364,7 @@ static HRESULT STDMETHODCALLTYPE dd_SetDisplayMode(ShimDDraw *self, DWORD w, DWO
        放到这里是为了不拖慢启动（DllMain/窗口创建时 LoadLibrary(_inmm.dll) 实测会让片头变长） */
     if (g_avi_active && !(w == 320 && h == 240)) {
         g_avi_active = 0;
+        g_skip_intro = 0;   /* 片头结束就停掉自动快进，避免 skip 事件飘到标题/菜单里 */
         if (g_inmm && !g_inmm_patched) { g_inmm_patched = 1; patch_inmm_iat(); }
     } else {
         g_avi_active = (w == 320 && h == 240) ? 1 : 0;
