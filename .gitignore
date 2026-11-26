@@ -27,6 +27,7 @@
 /probe/out/
 
 # ---------- 杂项 ----------
+.vscode/
 *.log
 *.tmp
 *.bak
