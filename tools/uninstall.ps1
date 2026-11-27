@@ -8,7 +8,6 @@
 param()
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $CLSID = '{D7B70EE0-4340-11CF-B063-0020AFC2CD35}'
 # 32 位进程查询的是 32 位注册表视图，install 写的是 Wow6432Node；两处都清，避免残留
 $keyRoot  = "HKCU\Software\Classes\Wow6432Node\CLSID\$CLSID"

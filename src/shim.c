@@ -37,6 +37,9 @@
 
 #define SHIM_EXPORT __declspec(dllexport)
 
+/* 版本号：与 git tag / Release 标题保持一致（发版时改这里，见 doc\发布流程.md） */
+#define SHIM_VERSION "1.0"
+
 static const GUID kCLSID_DirectDraw = { 0xD7B70EE0, 0x4340, 0x11CF, { 0xB0, 0x63, 0x00, 0x20, 0xAF, 0xC2, 0xCD, 0x35 } };
 static const GUID kIID_IDirectDraw  = { 0x6C14DB80, 0xA733, 0x11CE, { 0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60 } };
 static const GUID kIID_IDirectDraw2 = { 0xB3A6F3E0, 0x2B43, 0x11CF, { 0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56 } };
@@ -2686,16 +2689,18 @@ BOOL APIENTRY DllMain(HMODULE self, DWORD reason, LPVOID reserved)
         InitializeCriticalSection(&g_cs);
         g_cs_init = 1;
         DisableThreadLibraryCalls(self);
-        open_log(self);
         load_config(self);
         init_whitelist(self);
+        /* 只有白名单进程才写日志：本 DLL 会被任何「32 位 + DirectDraw COM」进程加载，
+           若它们也 open_log（"wb" 模式）会把游戏日志截断/覆盖 */
+        if (g_whitelisted) open_log(self);
         init_pal_vt();
         init_surf_vt();
         init_dd_vt();
         init_cf_vt();
         if (g_whitelisted) { apply_compat_patches(); apply_dpi_awareness(); }
-        shim_log("=== ShuiHu Win11 Layer shim loaded (exe='%s' whitelisted=%d windowed=%lu scale=%lu) ===",
-                 g_exe_name, g_whitelisted, (unsigned long)g_windowed, (unsigned long)g_present_scale);
+        shim_log("=== ShuiHu Win11 Layer v%s shim loaded (exe='%s' whitelisted=%d windowed=%lu scale=%lu) ===",
+                 SHIM_VERSION, g_exe_name, g_whitelisted, (unsigned long)g_windowed, (unsigned long)g_present_scale);
     } else if (reason == DLL_PROCESS_DETACH) {
         if (g_dib) DeleteObject(g_dib);
         if (g_memdc) DeleteDC(g_memdc);

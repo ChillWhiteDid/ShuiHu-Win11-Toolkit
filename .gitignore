@@ -26,6 +26,11 @@
 # ---------- 探针运行输出（probe\probe.exe 生成） ----------
 /probe/out/
 
+# ---------- 发布产物（dist\make-release.ps1 生成；附件走 GitHub Release，不入库） ----------
+/dist/staging/
+/dist/*.zip
+/dist/SHA256SUMS.txt
+
 # ---------- 杂项 ----------
 .vscode/
 *.log

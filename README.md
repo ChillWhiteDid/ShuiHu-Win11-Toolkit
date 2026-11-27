@@ -4,20 +4,33 @@
 
 **原理**：游戏在 Win11 上跑不起来的根因不是分辨率，而是 **8bpp 位深设不了**（`IDirectDraw2::SetDisplayMode(640,480,8)` 返回 `0x80004001 DDERR_UNSUPPORTED`，游戏回退分支不建主表面，约 3–4 秒后首帧绘制空指针崩溃）。中间层在 COM 层接管 `CoCreateInstance(CLSID_DirectDraw, IID_IDirectDraw2)`，假装 8bpp 设置成功，把 640×480 索引缓冲 + 调色板自己转成 32bpp 画到窗口上。
 
-**仓库不含**（由 `.gitignore` 忽略，需自备）：原版游戏本体、音乐/CD 镜像、编译产物、运行日志、帧导出、临时目录。
+**直接使用（推荐，无需编译）**：到 [Releases](https://github.com/ChillWhiteDid/ShuiHu-Win11-Toolkit/releases) 下载 `ShuiHu-Win11-Layer-vX.Y.zip` 便携包（含预编译 DLL）：解压 → 把原版游戏放进 `game\` → 双击 **`start-game.bat`**（会自动临时注册中间层，游戏退出后自动清理）。详见 [`doc/使用说明.md`](doc/使用说明.md)。
+
+**仓库不含**（由 `.gitignore` 忽略，需自备）：原版游戏本体、音乐/CD 镜像、编译产物、运行日志、帧导出、临时目录、发布产物。
 
 **详细文档**：
 
+- [`doc/使用说明.md`](doc/使用说明.md)——面向使用者：安装 / 操作 / 配置 / 常见问题 / 卸载
 - [`doc/中间层说明.md`](doc/中间层说明.md)——运行、实现原理、输入链路、BGM、已知限制、排障等全部细节
 - [`doc/BGM与F11验收证据.md`](doc/BGM与F11验收证据.md)——BGM / F11 的完整取证记录
+- [`doc/发布流程.md`](doc/发布流程.md)——打 tag / 打包 / 发 Release 的操作手册
+- [`CHANGELOG.md`](CHANGELOG.md)——版本变更记录
 
 # 快速开始：哪里存放原版游戏，哪里放音乐文件或者原版镜像，怎么运行游戏
 
 ## 0. 前置条件
 
 - Windows 11 64 位 + Windows PowerShell 5.1
-- **MinGW-w64 i686 gcc**（32 位目标，用于编译中间层 DLL；安装与配置见 §0.1）
 - 原版游戏文件（原版光盘/镜像安装出来的目录，共 **530 个文件**）
+
+**两种使用方式，任选其一**：
+
+| 方式 | 需要 gcc？ | 做法 |
+|---|---|---|
+| **A. 便携包（推荐给玩家）** | ❌ 不需要 | 下载 Release 的 `ShuiHu-Win11-Layer-vX.Y.zip`，解压即用（见 [`doc/使用说明.md`](doc/使用说明.md)） |
+| **B. 从源码构建（给开发者）** | ✅ 需要 MinGW-w64 **i686** gcc | 按 §0.1 装 gcc，再按 §3 编译 + 注册 |
+
+下面 §0.1 只对**方式 B** 需要（方式 A 用包里已编译好的 DLL）。
 
 ### MinGW-w64 i686 gcc 安装与配置
 
@@ -87,16 +100,21 @@ out\game\
 - 音乐文件有第三方版权，需自备，不入库。
 - 开关：`bin\shim.ini` 的 `bgm=1`（默认开）。
 
-## 3. 编译 + 注册（一次性）
+## 3. 编译 + 注册
+
+> 方式 A（便携包）**跳过编译**：双击 `start-game.bat` 即可（自动临时注册 / 退出后清理）；
+> 想直接双击游戏 exe 的人才需要 `install.bat` 常驻注册。
 
 ```powershell
 cd ShuiHu-Win11-Layer
 
 build\build-shim.bat                                                       # 编译 bin\ShuiHuDDraw.dll
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1      # HKCU 注册（免管理员）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\start-game.ps1   # 启动（默认临时注册，退出后自动删除）
+# 可选：常驻注册（之后可直接双击游戏 exe；uninstall.ps1 还原）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1
 ```
 
-**这两步背后做了什么**（编译参数、注册表写入地址与原理、白名单/转发规则）见 [`doc/中间层说明.md`](doc/中间层说明.md) §二。
+**接管机制**（编译参数、只写 32 位视图的原因、临时/常驻两种模式、白名单/转发规则）见 [`doc/中间层说明.md`](doc/中间层说明.md) §二。
 
 ## 4. 运行游戏
 
@@ -104,16 +122,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1      # HKC
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\start-game.ps1
 ```
 
-`start-game.ps1` 会按上面的顺序选 exe、检查 BGM 音源，然后启动游戏。也可以直接运行 `out\game\ShuiHu.exe`（注册后即可）。
+`start-game.ps1` 会按上面的顺序选 exe、检查 BGM 音源、**临时注册**中间层并启动游戏；
+游戏退出后由隐藏的清理进程删除注册表（上次异常退出的残留会在下次启动时自动清理）。
 
 - 启动流程：logo FLC → redants FLC → 片头 AVI（约 113 秒）→ 标题画面（新遊戲 / 取回進度 / 退出遊戲）；**播放中点击鼠标左键可跳过片头**。
 - 进关卡后按 **F11** 跳关；其它键盘键暂无效（鼠标/右键正常）。
 - 窗口默认 2×（1280×960），可拖动、可缩放；开关都在 `bin\shim.ini`（`scale` / `border` / `avi_fill` / `bgm` / `patch_grp` 等）。
+- 直接双击 `out\game\ShuiHu.exe` 只在**常驻模式**（跑过 `install.ps1`）下可用。
 
 ## 5. 验收 / 卸载
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke-v1.ps1 -Sec 45 -ExpectDump   # 冒烟验收
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke-v1.ps1 -Sec 130 -ExpectDump  # 冒烟验收（15/15）
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\autoplay-test.ps1                  # 全自动：标题→建角→第一关
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\uninstall.ps1                      # 卸载（还原系统 ddraw）
 ```
@@ -124,9 +144,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\uninstall.ps1         
 ```
 ShuiHu-Win11-Layer\
 ├─ README.md                       本文件
+├─ CHANGELOG.md                    版本变更记录
+├─ LICENSE                         MIT
 ├─ doc\                            文档
+│  ├─ 使用说明.md                  面向使用者：安装 / 操作 / 配置 / 常见问题 / 卸载
 │  ├─ 中间层说明.md               运行 / 实现原理 / 输入链路 / BGM / 已知限制 / 排障
-│  └─ BGM与F11验收证据.md         BGM 与 F11 的完整取证记录
+│  ├─ BGM与F11验收证据.md         BGM 与 F11 的完整取证记录
+│  └─ 发布流程.md                  打 tag / 打包 / 发 Release 操作手册
+├─ dist\                           打包与发布（产物被 .gitignore 忽略）
+│  ├─ make-release.ps1             生成便携包 zip + SHA256SUMS
+│  ├─ RELEASE_NOTES_v1.0.md        Release 说明
+│  ├─ RELEASE_NOTES_TEMPLATE.md    Release 说明模板
+│  └─ wrap\                        便携包用的双击入口（install.bat / uninstall.bat / start-game.bat）
 ├─ src\shim.c                      中间层源码（COM 替身 + 8bpp→32bpp + 窗口子类化 + 输入 + BGM）
 ├─ bin\
 │  ├─ shim.ini                     配置：exe 白名单 / 窗口 / 缩放 / BGM / 补丁 / 诊断（入库）
