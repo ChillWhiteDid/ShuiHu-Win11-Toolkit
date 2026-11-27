@@ -109,7 +109,6 @@ $files = @(
     @{ src = 'dist\wrap\start-game.bat';   dst = 'start-game.bat' },
     @{ src = 'doc\使用说明.md';            dst = '使用说明.md' },
     @{ src = 'README.md';                  dst = 'README.md' },
-    @{ src = 'CHANGELOG.md';               dst = 'CHANGELOG.md' },
     @{ src = 'LICENSE';                    dst = 'LICENSE' },
     @{ src = 'doc\中间层说明.md';          dst = 'doc\中间层说明.md' },
     @{ src = 'doc\BGM与F11验收证据.md';    dst = 'doc\BGM与F11验收证据.md' },

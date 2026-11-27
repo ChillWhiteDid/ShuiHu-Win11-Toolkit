@@ -13,8 +13,8 @@
 - [`doc/使用说明.md`](doc/使用说明.md)——面向使用者：安装 / 操作 / 配置 / 常见问题 / 卸载
 - [`doc/中间层说明.md`](doc/中间层说明.md)——运行、实现原理、输入链路、BGM、已知限制、排障等全部细节
 - [`doc/BGM与F11验收证据.md`](doc/BGM与F11验收证据.md)——BGM / F11 的完整取证记录
-- [`doc/发布流程.md`](doc/发布流程.md)——打 tag / 打包 / 发 Release 的操作手册
-- [`CHANGELOG.md`](CHANGELOG.md)——版本变更记录
+- [`doc/发布流程.md`](doc/发布流程.md)——打 tag / 打包 / 发 Release 的操作手册（附录含**发版记录**表）
+- 各版本变更说明见 **[GitHub Releases](https://github.com/ChillWhiteDid/ShuiHu-Win11-Toolkit/releases)**（仓库内归档于 `dist/RELEASE_NOTES_vX.Y.md`）
 
 # 快速开始：哪里存放原版游戏，哪里放音乐文件或者原版镜像，怎么运行游戏
 
@@ -148,7 +148,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\uninstall.ps1         
 ```
 ShuiHu-Win11-Layer\
 ├─ README.md                       本文件
-├─ CHANGELOG.md                    版本变更记录
 ├─ LICENSE                         MIT
 ├─ doc\                            文档
 │  ├─ 使用说明.md                  面向使用者：安装 / 操作 / 配置 / 常见问题 / 卸载

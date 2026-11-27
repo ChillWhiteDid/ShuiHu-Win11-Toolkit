@@ -45,4 +45,4 @@ Get-Content .\SHA256SUMS.txt
 - `使用说明.md`（包内）——安装、放置游戏、操作、配置、常见问题、卸载
 - `doc\中间层说明.md`——实现原理 / 输入链路 / BGM / 已知限制 / 排障
 - `doc\BGM与F11验收证据.md`——BGM 与 F11 的完整实测取证
-- `CHANGELOG.md`——版本记录
+- 各版本更新说明见 **GitHub Releases**
