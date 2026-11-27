@@ -1,14 +1,19 @@
 ﻿<#
   autoplay-test.ps1 - 纯中间层端到端验收：标题 → 新遊戲 → 建角输名 → 確定 → 第一关
 
+  ⚠ 已知失效（2026-11-27）：本脚本用 PostMessage 注入点击，而 `bin\shim.ini` 的
+     `mouse_inject` 自 2026-11-26 起默认 0（鼠标交回游戏原生处理）→ 合成点击不再生效，
+     脚本只能到「建角」并输名，「確定」进不了第一关。第一关证据以 `out\shots\level1-loaded.png`
+     为准（人工实测）。重写方案：用 `tools\intro-skip.ps1` 的真实鼠标点击（Click-GameButton）。
+
   只用窗口消息（中间层自己会把它们翻译成游戏输入事件），不依赖 Frida：
     - WM_LBUTTONDOWN 点「新遊戲」/「確定」
     - WM_CHAR 输入角色名
   然后 DPI-aware 截窗口图，并检查 shim.log 的 input 行与帧导出。
 
-  用法：
+  用法（⚠ 当前只能到建角，见上）：
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\autoplay-test.ps1
-    powershell ... -File tools\autoplay-test.ps1 -ReadySec 118 -Name "AB" -Shot out\shots\autoplay-level.png
+    powershell ... -File tools\autoplay-test.ps1 -PlayerName "AB" -Shot out\tmp\autoplay-level.png
 #>
 [CmdletBinding()]
 param(
@@ -34,7 +39,7 @@ if (-not $Exe) {
 }
 $log  = Join-Path $root 'bin\shim.log'
 $dumpDir = Join-Path $root 'bin\dump'
-if (-not $Shot) { $Shot = Join-Path $root 'out\shots\autoplay-level.png' }
+if (-not $Shot) { $Shot = Join-Path $root 'out\tmp\autoplay-level.png' }
 
 $cs = @'
 using System;

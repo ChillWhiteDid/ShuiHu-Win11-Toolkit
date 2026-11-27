@@ -67,7 +67,7 @@
   [Environment]::SetEnvironmentVariable('SHU_GCC','C:\msys64\mingw32\bin\gcc.exe','User')  # 永久（新终端生效）
   ```
 
-`build\build-shim.bat` / `build\build-probe.bat` 的查找顺序：`%SHU_GCC%` → `PATH` 中的 `gcc.exe` → 找不到就报错退出。
+`build\build-shim.bat` / `build\build-probe.bat` 的查找顺序：`%SHU_GCC%` → `PATH` 中的 `gcc.exe` → 仓库同级的 `..\..\tools\mingw\mingw32\bin\gcc.exe`（本机开发盒的遗留路径）→ 都找不到就报错退出。
 （编译时脚本会把 `TMP`/`TEMP` 指到仓库内的 `out\tmp\`，不影响系统临时目录。）
 ## 1. 原版游戏放哪里
 
@@ -133,10 +133,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\start-game.ps1
 ## 5. 验收 / 卸载
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke-v1.ps1 -Sec 130 -ExpectDump  # 冒烟验收（15/15）
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\autoplay-test.ps1                  # 全自动：标题→建角→第一关
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\uninstall.ps1                      # 卸载（还原系统 ddraw）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke-v1.ps1 -ExpectDump            # 冒烟：默认跳片头，~45s，14/14
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke-v1.ps1 -FullIntro -ExpectDump # 自然片头，~172s，15/15（含 AVI 铺满）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\uninstall.ps1                        # 卸载（还原系统 ddraw）
 ```
+
+> 测试脚本默认用**真实右键跳过片头**（`tools\intro-skip.ps1`，~20s 到标题、输入正常）；加 `-FullIntro` 回到自然片头。
+> `tools\autoplay-test.ps1` **已知失效**（PostMessage 点击链路自 `mouse_inject=0` 起不生效，待重写）；第一关证据以 `out\shots\level1-loaded.png` 为准。
+
 验收证据：`doc\BGM与F11验收证据.md`（BGM / F11 的实测记录）与 `out\shots\`（15 张关键截图）。
 
 # 目录结构说明
@@ -168,12 +172,13 @@ ShuiHu-Win11-Layer\
 ├─ tools\                          安装 / 运行 / 验收脚本
 │  ├─ install.ps1 / uninstall.ps1  HKCU 注册 / 卸载
 │  ├─ start-game.ps1               启动（自动选 exe + BGM 检查）
-│  ├─ smoke-v1.ps1                 冒烟验收
-│  ├─ autoplay-test.ps1            全自动流程验收（标题→建角→第一关）
-│  ├─ observe-copy.ps1             副本运行时间线 + 事件日志
+│  ├─ intro-skip.ps1               测试公用：真实右键跳过片头 + 取窗口非黑占比 + 真实鼠标点击
+│  ├─ smoke-v1.ps1                 冒烟验收（默认跳片头；-FullIntro 测自然片头）
+│  ├─ autoplay-test.ps1            全自动流程验收（⚠ 点击链路失效，待重写）
+│  ├─ observe-copy.ps1             副本运行时间线 + 事件日志（默认跳片头）
 │  ├─ audio-peak.ps1               音频峰值采样（验证 BGM）
-│  └─ capture-copy.ps1 / click-test.ps1 / probe-click.ps1 / run-copy.ps1 / window-test.ps1
-│                                  诊断 / 取证脚本
+│  └─ capture-copy.ps1 / window-test.ps1
+│                                  按时刻截图 / 窗口拖动缩放验证（默认跳片头）
 ├─ probe\
 │  └─ probe.c                      DirectDraw 探针源码（证明 Win11 设不了 8bpp）
 └─ out\                            运行目录（证据文档见 doc\；大文件均被 .gitignore 忽略）

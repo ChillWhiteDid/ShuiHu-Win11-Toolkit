@@ -6,20 +6,35 @@
   注意：用 .NET Process.Start 而不是 Start-Process（后者在本机对 ShuiHu.exe 会卡很久）。
 
   用法：
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture-copy.ps1 -Exe ShuiHu_org.exe -AtSec 6,15,30
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture-copy.ps1 -Exe ShuiHu_org.exe -AtSec 2,8,20
+    （默认用真实右键跳过片头；-AtSec 是「到标题之后」的秒数。要拍自然片头加 -FullIntro，此时 -AtSec 从启动算起）
   产物：out\shots\<exe>-<秒>s.png
 #>
 [CmdletBinding()]
 param(
-    [string]$Exe   = 'ShuiHu_org.exe',
-    [int[]] $AtSec = @(8, 20),
-    [string]$OutDir = ''
+    [string]$Exe   = '',
+    [string]$AtSec = '2,8,20',      # 逗号分隔（-File 方式传数组不方便）
+    [string]$OutDir = '',
+    [switch]$FullIntro
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $game = Join-Path $root 'out\game'
+$log  = Join-Path $root 'bin\shim.log'
+# exe 选择（与 start-game / smoke 一致）：优先 ShuiHu_org.exe → 由 ShuiHu.org 复制 → ShuiHu.exe
+if (-not $Exe) {
+    $orgP  = Join-Path $game 'ShuiHu_org.exe'
+    $origP = Join-Path $game 'ShuiHu.org'
+    $plainP = Join-Path $game 'ShuiHu.exe'
+    if (Test-Path -LiteralPath $orgP) { $Exe = 'ShuiHu_org.exe' }
+    elseif (Test-Path -LiteralPath $origP) { Copy-Item -LiteralPath $origP -Destination $orgP -Force; $Exe = 'ShuiHu_org.exe' }
+    elseif (Test-Path -LiteralPath $plainP) { $Exe = 'ShuiHu.exe' }
+    else { Write-Host ('MISSING: 找不到 ShuiHu_org.exe / ShuiHu.org / ShuiHu.exe: ' + $game); exit 2 }
+}
 $exe  = Join-Path $game $Exe
+# 默认用真实右键跳过片头（见 tools\intro-skip.ps1）
+. (Join-Path $root 'tools\intro-skip.ps1')
 if ([string]::IsNullOrEmpty($OutDir)) { $OutDir = Join-Path $root 'out\shots' }
 if (-not (Test-Path -LiteralPath $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "MISSING: $exe"; exit 2 }
@@ -93,30 +108,25 @@ public static class Shot
 '@
 if (-not ('Shot' -as [type])) { Add-Type -TypeDefinition $cs -Language CSharp -ReferencedAssemblies System.Drawing }
 
-$psi = New-Object Diagnostics.ProcessStartInfo
-$psi.FileName = $exe; $psi.WorkingDirectory = $game; $psi.UseShellExecute = $false
 $t0 = Get-Date
-$p = [Diagnostics.Process]::Start($psi)
-Write-Host ("start {0} pid={1}" -f $Exe, $p.Id)
-
-$hwnd = [IntPtr]::Zero
-$deadline = $t0.AddSeconds(20)
-while ((Get-Date) -lt $deadline -and $hwnd -eq [IntPtr]::Zero) {
-    Start-Sleep -Milliseconds 200
-    if ($p.HasExited) { break }
-    $hwnd = [Shot]::FindMain([uint32]$p.Id)
-}
+$p = Start-Process -FilePath $exe -WorkingDirectory $game -PassThru
+Write-Host ("start {0} pid={1} (FullIntro={2})" -f $Exe, $p.Id, [bool]$FullIntro)
+$hwnd = Wait-GameTitle -ProcessId $p.Id -LogPath $log -FullIntro:$FullIntro
+$titleAt = Get-Date
 if ($hwnd -eq [IntPtr]::Zero) {
     Write-Host "no window (exited=$($p.HasExited))"
 } else {
     Write-Host ("window: " + [Shot]::Info($hwnd))
-    foreach ($s in ($AtSec | Sort-Object)) {
-        while (((Get-Date) - $t0).TotalSeconds -lt $s -and -not $p.HasExited) { Start-Sleep -Milliseconds 100 }
+    Write-Host ("title ready at {0:N1}s" -f ($titleAt - $t0).TotalSeconds)
+    $base = if ($FullIntro) { $t0 } else { $titleAt }   # 跳片头时 AtSec 从标题算起
+    $secs = @($AtSec -split ',' | ForEach-Object { [int]$_.Trim() } | Where-Object { $_ -ge 0 } | Sort-Object -Unique)
+    foreach ($s in $secs) {
+        while (((Get-Date) - $base).TotalSeconds -lt $s -and -not $p.HasExited) { Start-Sleep -Milliseconds 100 }
         if ($p.HasExited) { Write-Host ("exited before {0}s" -f $s); break }
         $name = [IO.Path]::GetFileNameWithoutExtension($Exe)
         $file = Join-Path $OutDir ("{0}-{1:d2}s.png" -f $name, $s)
         $ok = [Shot]::Save($hwnd, $file)
-        Write-Host ("shot t={0,5:N1}s ok={1} -> {2}" -f ((Get-Date)-$t0).TotalSeconds, $ok, $file)
+        Write-Host ("shot t=+{0,5:N1}s ok={1} -> {2}" -f ((Get-Date)-$base).TotalSeconds, $ok, $file)
     }
 }
 

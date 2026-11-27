@@ -37,8 +37,8 @@ $GameDir = [IO.Path]::GetFullPath($GameDir)
 $CLSID = '{D7B70EE0-4340-11CF-B063-0020AFC2CD35}'
 $keyPath = "HKCU\Software\Classes\CLSID\$CLSID\InprocServer32"
 $keyRoot = "HKCU\Software\Classes\CLSID\$CLSID"
-# 32 位进程（游戏本体）查的是 32 位注册表视图，必须同时写 Wow6432Node；
-# 只写 64 位视图时 reg query /reg:32 报 "unable to find"，游戏会走系统 ddraw.dll。
+# 默认只写 32 位视图（游戏是 32 位进程，只读 Wow6432Node）。
+# 64 位视图只在 -AllViews 时写（旧版兼容；写进去会让 64 位程序尝试加载 32 位 DLL 而失败）。
 $keyPath32 = "HKCU\Software\Classes\Wow6432Node\CLSID\$CLSID\InprocServer32"
 $keyRoot32 = "HKCU\Software\Classes\Wow6432Node\CLSID\$CLSID"
 $backupDir = if (Test-Path -LiteralPath (Join-Path $root 'out')) { Join-Path $root 'out\backup' } else { Join-Path $root 'backup' }

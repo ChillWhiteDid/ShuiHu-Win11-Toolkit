@@ -1004,7 +1004,7 @@ static void start_watchdog(void)
    原版游戏用 MCI 播 CD 音轨：
      MCI_OPEN(devtype=0x204 CD-Audio) → MCI_SET(fmt=TMSF) → MCI_PLAY(from=TMSF(track,0,0,0), to=TMSF(track+1,...), MCI_NOTIFY)
    在 Win11 上没有音频 CD 时系统会返回 262(MCIERR_HARDWARE)。这里直接接管：
-     音源优先级 ① out\game\Music\*.cue + *.bin（CD 数字音轨） ② out\game\Music\TrackNN.mp3 ③ 都没有 → 返回 262（静音）
+     音源优先级 ① <游戏目录>\Music\*.cue + *.bin（CD 数字音轨） ② <游戏目录>\Music\TrackNN.mp3 ③ 都没有 → 返回 262（静音）
    CD 路线：按 cue 的轨起点从 bin 里流式读 2352 字节/扇区的 PCM（44.1k/16bit/立体声，CD 为大端 → 逐字节对换）喂 waveOut。
    MP3 路线：交给系统 MCI mpegvideo 播（系统解码器可用）。
    播完按 MCI_NOTIFY 约定 PostMessage(MM_MCINOTIFY, MCI_NOTIFY_SUCCESSFUL, devid) 给游戏窗口。
