@@ -11,7 +11,7 @@ namespace ShuiHuEdit.App.ViewModels.Human
     /// 范围写成 Core 允许的范围，写失败（返回非 0）由 <see cref="FieldEditor"/> 负责还原显示值。</para>
     ///
     /// <para>字段偏移与语义见 <c>ShuiHuEdit.Core.Human.cs</c> 的类注释（技能子项 +0x00..+0x3A）；
-    /// 段表 = +0x1C 起 5 段 × 6 B，Core 只暴露前 4 段（<c>SkillSeg/SetSkillSeg</c> 的 seg = 0..3）。</para>
+    /// 段表 = +0x1C 起 5 段 × 6 B，Core 支持 seg 0..4（第 5 段在原版数据里恒 0）。</para>
     /// </summary>
     public sealed class SkillFieldDef
     {
@@ -40,9 +40,9 @@ namespace ShuiHuEdit.App.ViewModels.Human
     public static class SkillFields
     {
         /// <summary>字段个数（26）。</summary>
-        public const int Count = 26;
+        public const int Count = 29;
 
-        /// <summary>前 14 项是标量字段，后 12 项是 4 段 × {触发帧, 倍率%, 方向}。</summary>
+        /// <summary>前 14 项是标量字段，后 15 项是 5 段 × {触发帧, 倍率%, 方向}。</summary>
         public static readonly SkillFieldDef[] All = Build();
 
         /// <summary>段表在 <see cref="All"/> 里的起始下标。</summary>
@@ -95,8 +95,8 @@ namespace ShuiHuEdit.App.ViewModels.Human
                 delegate(ShHuman h, int c, int i) { return h.SkillAction(c, i); },
                 delegate(ShHuman h, int c, int i, int v) { return h.SetSkillAction(c, i, v); });
 
-            // 4 段 × {触发帧, 倍率%, 方向}（Core 只暴露 seg 0..3）
-            for (int seg = 0; seg < 4; seg++)
+            // 5 段 × {触发帧, 倍率%, 方向}（Core 支持 seg 0..4，第 5 段数据恒 0）
+            for (int seg = 0; seg < 5; seg++)
             {
                 int s = seg;
                 string prefix = "段" + (seg + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " ";

@@ -192,7 +192,7 @@ namespace ShuiHuEdit.App.ViewModels.Human
 
             // 中栏 / 右栏的可见编辑单元
             for (int k = 0; k < 14; k++) Fields.Add(_allEditors[k]);
-            for (int seg = 0; seg < 4; seg++)
+            for (int seg = 0; seg < 5; seg++)
             {
                 int baseIndex = SkillFields.SegmentStart + seg * 3;
                 Segments.Add(new SegmentRowViewModel(seg,

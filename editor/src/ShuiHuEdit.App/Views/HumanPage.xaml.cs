@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using ShuiHuEdit.App.Infrastructure;
 using ShuiHuEdit.App.ViewModels;
-using ShuiHuEdit.App.Views.Dialogs;
+using ShuiHuEdit.App.ViewModels.Human;
 
 namespace ShuiHuEdit.App.Views
 {
@@ -51,6 +51,7 @@ namespace ShuiHuEdit.App.Views
             if (vm == null) return;
             vm.EnsureLoaded();
             SyncFromVm();
+            RebuildSkillPanel();
         }
 
         public override void OnDirectoryChanged()
@@ -59,6 +60,7 @@ namespace ShuiHuEdit.App.Views
             if (vm == null) return;
             vm.OnDirectoryChanged();
             SyncFromVm();
+            RebuildSkillPanel();
         }
 
         public override void Reload()
@@ -67,6 +69,7 @@ namespace ShuiHuEdit.App.Views
             if (vm == null) return;
             vm.ReloadFromDisk();
             SyncFromVm();
+            RebuildSkillPanel();
         }
 
         public override bool RequestWrite()
@@ -89,6 +92,12 @@ namespace ShuiHuEdit.App.Views
 
         private void OnVmPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == "SelectedProfession")
+            {
+                RebuildSkillPanel();
+                SyncFromVm();
+                return;
+            }
             if (e.PropertyName == "IsDirty" || e.PropertyName == "ContextStatusText") SyncFromVm();
         }
 
@@ -101,24 +110,27 @@ namespace ShuiHuEdit.App.Views
 
         // ------------------------------------------------------------ 页内按钮
 
-        /// <summary>「人物技能表…」：打开技能树子窗（模态）。子窗只改内存，落盘仍走本页「写入人物表」。</summary>
-        private void OnSkillTreeClick(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// 把右列「技能树」面板重新绑到当前职业：面板与人物页共用同一个 <c>ShHuman</c> 实例，
+        /// 面板里的改动只写内存；落盘仍走本页顶部「写入人物表」。
+        /// </summary>
+        private void RebuildSkillPanel()
         {
-            HumanPageViewModel vm = Vm;
+            HumanPageViewModel vm = _vm;
+            if (SkillPanel == null) return;
             if (vm == null || vm.Human == null || vm.SelectedProfessionId < 0)
             {
-                MessageBox.Show("请先在左侧选一个职业。", "ShuiHuEdit — 人物技能表",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                SkillPanel.DataContext = null;
                 return;
             }
 
-            var win = new SkillTreeWindow(vm.Human, vm.SelectedProfessionId, vm.OnExternalSkillEdit)
-            {
-                Owner = Window.GetWindow(this)
-            };
-            win.ShowDialog();
-            vm.OnExternalSkillEdit();
-            SyncFromVm();
+            int cls = vm.SelectedProfessionId;
+            SkillPanel.DataContext = new SkillTreeViewModel(vm.Human, cls,
+                delegate
+                {
+                    if (_vm != null) _vm.OnExternalSkillEdit();
+                    SyncFromVm();
+                });
         }
 
         private void OnReloadClick(object sender, RoutedEventArgs e)
