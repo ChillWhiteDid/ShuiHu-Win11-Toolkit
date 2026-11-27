@@ -392,7 +392,19 @@ namespace ShuiHuEdit.App.ViewModels
             string keepMap = _selectedMap == null ? null : _selectedMap.BaseName;
 
             SaveChoices = _dir.SaveFiles.Select(p => new FileChoice { Path = p, Name = Path.GetFileName(p) }).ToList();
-            GoodsChoices = _dir.GoodsFiles.Select(p => new FileChoice { Path = p, Name = Path.GetFileName(p) }).ToList();
+            // 道具表有三份近似副本（报告 §4.3/§4.9.3）：只有 GOODS.DAB 是游戏实际加载的 Big5 繁体版；
+            // GOODS.BIG / GOODS.DAT 是 GBK 简体副本（数值区相同、文本编码不同）。这里在标签上直接标注，
+            // 避免用户误选后把简体文本按 Big5 显示成乱码、又写回去。
+            GoodsChoices = _dir.GoodsFiles.Select(p =>
+            {
+                string fileName = Path.GetFileName(p);
+                bool isLoadedByGame = string.Equals(fileName, "GOODS.DAB", StringComparison.OrdinalIgnoreCase);
+                return new FileChoice
+                {
+                    Path = p,
+                    Name = isLoadedByGame ? fileName : fileName + "（简体·游戏不加载）"
+                };
+            }).ToList();
             MapChoices = _dir.MapNames.Select(n => new MapChoice
             {
                 BaseName = n,
@@ -424,6 +436,17 @@ namespace ShuiHuEdit.App.ViewModels
                 _selectedSave == null ? null : _selectedSave.Path,
                 _selectedGoods == null ? null : _selectedGoods.Path,
                 _selectedMap == null ? null : _selectedMap.BaseName);
+
+            // 选到简体的 GOODS.BIG / GOODS.DAT 时提示一句（这两份游戏不加载，文本是 GBK 会按 Big5 显示成乱码）
+            if (_selectedGoods != null)
+            {
+                string name = Path.GetFileName(_selectedGoods.Path);
+                if (!string.Equals(name, "GOODS.DAB", StringComparison.OrdinalIgnoreCase))
+                {
+                    _status.Notify("当前道具表是 " + name +
+                        "：GBK 简体副本，游戏实际加载的是 GOODS.DAB；改它不影响游戏，且文本可能显示乱码");
+                }
+            }
             NotifyPagesDirectoryChanged();
         }
 

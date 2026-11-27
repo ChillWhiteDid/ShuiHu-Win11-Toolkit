@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Media;
@@ -63,6 +64,18 @@ namespace ShuiHuEdit.App
                 sb.AppendLine("window = " + window.ActualWidth + "x" + window.ActualHeight);
                 sb.AppendLine("gameDir = " + (vm.HasGameDirectory ? vm.GameDirectory : "（未选择 / 无效）"));
                 sb.AppendLine("saveChoices = " + vm.SaveChoices.Count + " / goodsChoices = " + vm.GoodsChoices.Count + " / mapChoices = " + vm.MapChoices.Count);
+                // 排序自检：下拉项顺序（自然排序下应为 ACT2-2 < ACT3-1 < … < ACT10-1）
+                if (vm.MapChoices.Count > 0)
+                {
+                    var mapNames = vm.MapChoices.Select(m => m.BaseName).ToList();
+                    string head = string.Join(", ", mapNames.Take(8));
+                    string tail = mapNames.Count > 10 ? string.Join(", ", mapNames.Skip(mapNames.Count - 2)) : "";
+                    sb.AppendLine("mapOrder = " + head + (tail.Length > 0 ? " … " + tail : ""));
+                }
+                if (vm.SaveChoices.Count > 0)
+                {
+                    sb.AppendLine("saveOrder = " + string.Join(", ", vm.SaveChoices.Select(c => c.Name)));
+                }
 
                 // 逐页导航：验证每个页面的 XAML 与 OnActivated/OnDirectoryChanged 不抛异常
                 foreach (NavItemViewModel nav in vm.NavItems)

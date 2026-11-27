@@ -93,10 +93,18 @@ if ($NoStart) {
 }
 
 Info '启动编辑器…'
+# 用 `cmd /c start` 而不是 Start-Process：后者在本机某些「非交互/重定向」上下文里会阻塞
+# （实测：从被捕获输出的宿主进程里调 Start-Process 会卡在创建进程，且不报错）。
+# `start` 走 ShellExecute，立即返回，编辑器独立于本控制台生命周期。
+$cmdLine = 'start "" "' + $exePath + '"'
 if ($argList.Count -gt 0) {
-    Start-Process -FilePath $exePath -ArgumentList $argList -WorkingDirectory (Split-Path -Parent $exePath) | Out-Null
-} else {
-    Start-Process -FilePath $exePath -WorkingDirectory (Split-Path -Parent $exePath) | Out-Null
+    $quoted = @()
+    foreach ($a in $argList) { $quoted += ('"' + $a + '"') }
+    $cmdLine = $cmdLine + ' ' + ($quoted -join ' ')
+}
+$null = & cmd.exe /c $cmdLine
+if ($LASTEXITCODE -ne 0) {
+    Warn ("启动命令返回 " + $LASTEXITCODE + "（编辑器可能仍已启动，请检查窗口）")
 }
 Info '已启动（编辑器窗口应该已出现）'
 exit 0

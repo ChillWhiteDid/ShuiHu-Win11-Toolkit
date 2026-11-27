@@ -48,7 +48,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="0,0,10,0">
                     <TextBlock Text="道具" Style="{StaticResource Text.FieldLabel}" Margin="0,0,6,0" />
-                    <ComboBox Width="150" ItemsSource="{Binding GoodsChoices}" SelectedItem="{Binding SelectedGoods}"
+                    <ComboBox Width="232" ItemsSource="{Binding GoodsChoices}" SelectedItem="{Binding SelectedGoods}"
                               DisplayMemberPath="Name" ToolTip="Data\GOODS*.DAB" />
                 </StackPanel>
                 <StackPanel Grid.Column="6" Orientation="Horizontal" Margin="0,0,16,0">

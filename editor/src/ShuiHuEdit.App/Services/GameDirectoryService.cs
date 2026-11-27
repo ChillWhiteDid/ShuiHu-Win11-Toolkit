@@ -198,7 +198,7 @@ namespace ShuiHuEdit.App.Services
             }
             if (list.Count == 0) list.AddRange(SafeFiles(Directory, "*.sav"));
             return list.Distinct(StringComparer.OrdinalIgnoreCase)
-                       .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                       .OrderBy(p => Path.GetFileName(p), NaturalStringComparer.Instance)
                        .ToList();
         }
 
@@ -224,7 +224,7 @@ namespace ShuiHuEdit.App.Services
                 names.Add(Path.GetFileNameWithoutExtension(f));
             }
             return names.Distinct(StringComparer.OrdinalIgnoreCase)
-                        .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(n => n, NaturalStringComparer.Instance)
                         .ToList();
         }
 

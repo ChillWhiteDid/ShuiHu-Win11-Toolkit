@@ -161,6 +161,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1
 
 两个构建脚本**互不依赖**：`build-shim.bat` 只用 MinGW gcc，`build-editor.bat` 只用 .NET SDK，缺哪个都不会影响另一个。
 
+> `tools\` 目录里有两个**双击入口**：`start-game.bat` / `start-editor.bat` —— 直接调用同目录的 `start-game.ps1` / `start-editor.ps1`（便携包解压后包根也有同名 `.bat`）。
+
 **接管机制**（编译参数、只写 32 位视图的原因、临时/常驻两种模式、白名单/转发规则）见 [`doc/shim/中间层说明.md`](doc/shim/中间层说明.md) §二。
 
 ## 4. 运行游戏
@@ -179,7 +181,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\start-game.ps1
 
 ## 5. 改存档 / 改数据（编辑器）
 
-编辑器是 **.NET Framework 4.8 + WPF** 的绿色程序：不写注册表、不需要管理员权限，配置存在 exe 同目录的 `ShuiHuEdit.ini`。
+编辑器是 **.NET Framework 4.8 + WPF** 的绿色程序：不写注册表、不需要管理员权限，配置存在 exe 同目录的 `ShuiHuEdit.ini`。开发仓库可直接双击 **`tools\start-editor.bat`**。
 
 ```powershell
 # 开发仓库（先编译，再启动；脚本会自动把 out\game 作为游戏目录传进去）
@@ -261,6 +263,8 @@ ShuiHu-Win11-Layer\
 │  ├─ install.ps1 / uninstall.ps1  HKCU 注册 / 卸载
 │  ├─ start-game.ps1               启动游戏（自动选 exe + BGM 检查）
 │  ├─ start-editor.ps1             启动编辑器（检查 exe / .NET 4.8 / 游戏目录）
+│  ├─ start-game.bat               双击跑游戏（调用同目录 start-game.ps1）
+│  ├─ start-editor.bat             双击改存档/数据（调用同目录 start-editor.ps1）
 │  ├─ editor-regress.ps1           编辑器回归总入口（构建 + 测试 + golden + 界面自检）
 │  ├─ editor-golden.ps1            旧 CLI vs 新 CLI 逐字节对拍
 │  ├─ editor-sandbox.ps1           并行开发用：App 工程隔离副本

@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
@@ -24,7 +25,19 @@ namespace ShuiHuEdit.App.Views
 
         public override string Title { get { return "道具"; } }
 
-        public override string Subtitle { get { return "GOODS.DAB · 200 件道具的数值与分类（游戏本体数据）"; } }
+        public override string Subtitle
+        {
+            get
+            {
+                // 动态显示当前道具表文件名：GOODS.DAB（繁体，游戏加载）/ GOODS.BIG/.DAT（简体副本，不加载）
+                string path = Ctx == null || Ctx.Dir == null ? null : Ctx.Dir.SelectedGoodsPath;
+                string name = string.IsNullOrEmpty(path) ? "GOODS.DAB" : System.IO.Path.GetFileName(path);
+                string suffix = string.Equals(name, "GOODS.DAB", StringComparison.OrdinalIgnoreCase)
+                    ? ""
+                    : "（简体副本 · 游戏实际加载的是 GOODS.DAB）";
+                return name + " · 200 件道具的数值与分类（游戏本体数据）" + suffix;
+            }
+        }
 
         /// <summary>道具页可写（改游戏本体道具表）。</summary>
         public override bool CanWrite { get { return true; } }
