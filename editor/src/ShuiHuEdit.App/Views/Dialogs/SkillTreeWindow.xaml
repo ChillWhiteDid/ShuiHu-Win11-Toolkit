@@ -215,7 +215,10 @@
             <TextBlock Grid.Column="0" Text="{Binding ChangedText}" Style="{StaticResource Text.Dim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button Content="还原本窗修改" Width="120" Click="OnResetClick" />
+                <!-- 整条导入（旧版技能表的同名功能）：把源职业某条技能 58 B 整条覆盖到当前选中技能 -->
+                <Button Content="整条导入…" Width="110" Click="OnImportClick"
+                        ToolTip="选择源职业的技能，把它的 58 B 整条覆盖到当前选中的技能（只改内存，落盘回人物页）" />
+                <Button Content="还原本窗修改" Width="120" Margin="8,0,0,0" Click="OnResetClick" />
                 <Button Content="关闭" Width="96" Margin="8,0,0,0" Style="{StaticResource Button.Accent}"
                         Click="OnCloseClick" />
             </StackPanel>

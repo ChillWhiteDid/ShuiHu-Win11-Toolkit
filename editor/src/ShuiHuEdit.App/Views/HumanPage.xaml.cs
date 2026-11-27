@@ -121,16 +121,6 @@ namespace ShuiHuEdit.App.Views
             SyncFromVm();
         }
 
-        private void OnWriteClick(object sender, RoutedEventArgs e)
-        {
-            RequestWrite();
-        }
-
-        private void OnRestoreClick(object sender, RoutedEventArgs e)
-        {
-            RequestRestore();
-        }
-
         private void OnReloadClick(object sender, RoutedEventArgs e)
         {
             Reload();

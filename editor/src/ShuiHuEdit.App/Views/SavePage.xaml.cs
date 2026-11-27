@@ -715,15 +715,6 @@ namespace ShuiHuEdit.App.Views
 
         // ---------------------------------------------------------------- 页内按钮
 
-        private void WriteButton_Click(object sender, RoutedEventArgs e)
-        {
-            RequestWrite();
-        }
-
-        private void RestoreButton_Click(object sender, RoutedEventArgs e)
-        {
-            RequestRestore();
-        }
 
         private void ReloadButton_Click(object sender, RoutedEventArgs e)
         {

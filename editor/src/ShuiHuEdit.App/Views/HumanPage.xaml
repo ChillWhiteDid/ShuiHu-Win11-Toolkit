@@ -230,14 +230,10 @@
                     </StackPanel>
                 </Border>
 
+                <!-- 写入 / 恢复只在顶部工具条；这里只留页面级的「从磁盘重读」 -->
                 <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Content="从磁盘重读" Width="110" Click="OnReloadClick"
                             ToolTip="丢弃内存改动，重新读取 Data\HUMAN.HUM" />
-                    <Button Content="恢复…" Width="96" Margin="8,0,0,0" Click="OnRestoreClick"
-                            ToolTip="从同目录 HUMAN*.bak 备份恢复（覆盖前会先备份当前文件）" />
-                    <Button Content="写入人物表" Width="120" Margin="8,0,0,0"
-                            Style="{StaticResource Button.Accent}" Click="OnWriteClick"
-                            ToolTip="干跑预览 → 备份 → 原子写 → 重读校验" />
                 </StackPanel>
             </Grid>
         </Grid>

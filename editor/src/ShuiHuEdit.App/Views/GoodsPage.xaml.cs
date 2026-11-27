@@ -116,16 +116,6 @@ namespace ShuiHuEdit.App.Views
 
         // ------------------------------------------------------------ 页内按钮
 
-        private void OnWriteClick(object sender, RoutedEventArgs e)
-        {
-            RequestWrite();
-        }
-
-        private void OnRestoreClick(object sender, RoutedEventArgs e)
-        {
-            RequestRestore();
-        }
-
         /// <summary>
         /// 字段输入框里按回车 = 失焦提交（绑定走 LostFocus，回车本身不移动焦点会让人以为没生效）。
         /// </summary>

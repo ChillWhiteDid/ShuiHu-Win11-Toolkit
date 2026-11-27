@@ -41,6 +41,29 @@ namespace ShuiHuEdit.App.Views.Dialogs
             Close();
         }
 
+        /// <summary>整条导入：选源职业 / 源技能，把其 58 B 整条覆盖到当前选中技能。</summary>
+        private void OnImportClick(object sender, RoutedEventArgs e)
+        {
+            if (_vm == null || !_vm.HasSelection)
+            {
+                MessageBox.Show("请先选择要被覆盖的目标技能。", "ShuiHuEdit — 整条导入",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dlg = new SkillImportWindow(_vm.Human, _vm.ClassIndex, _vm.SelectedIndex, _vm.SelectedInfo)
+            {
+                Owner = this
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            if (!_vm.ImportFrom(dlg.SourceClass, dlg.SourceSkillIndex))
+            {
+                MessageBox.Show("导入失败（源技能参数非法）。", "ShuiHuEdit — 整条导入",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void OnResetClick(object sender, RoutedEventArgs e)
         {
             if (_vm == null) return;

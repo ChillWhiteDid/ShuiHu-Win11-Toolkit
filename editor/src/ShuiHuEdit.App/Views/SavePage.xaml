@@ -542,23 +542,18 @@
                         </Grid>
                     </Border>
 
-                    <!-- 操作区 -->
+                    <!-- 操作区：写入 / 恢复 / 装备加成 都只保留一处——
+                         写入/恢复在顶部工具条（全局按钮），装备加成在「装备/物品」卡片右上角。
+                         这里只留页面级的「重载存档」（丢弃内存改动、从磁盘重读）。 -->
                     <Border Style="{StaticResource Card}" Padding="10">
                         <StackPanel>
                             <TextBlock Text="操作" Style="{StaticResource Text.CardTitle}" />
                             <WrapPanel>
-                                <Button Content="写入存档" Style="{StaticResource Button.Accent}" Width="100"
-                                        Height="30" Margin="0,0,8,0" Click="WriteButton_Click"
-                                        IsEnabled="{Binding IsDirty}" />
-                                <Button Content="恢复存档" Width="100" Height="30" Margin="0,0,8,0"
-                                        Click="RestoreButton_Click" />
                                 <Button Content="重载存档" Width="100" Height="30" Margin="0,0,8,0"
                                         Click="ReloadButton_Click" />
-                                <Button Content="装备加成…" Width="100" Height="30"
-                                        Click="EquipBonusButton_Click" />
                             </WrapPanel>
                             <TextBlock Style="{StaticResource HintText}" Margin="0,8,0,0"
-                                       Text="写入流程：干跑预览 → 确认 → 备份到 Save\backup_save\ → 写临时文件 → 替换 → 重读校验；失败自动从备份回滚。恢复：先备份当前存档再覆盖。" />
+                                       Text="写入：顶部工具条「写入存档」（干跑预览 → 确认 → 备份到 Save\backup_save\ → 写临时文件 → 替换 → 重读校验，失败自动回滚）。恢复：顶部工具条「恢复…」。重载：丢弃内存改动、从磁盘重读。" />
                         </StackPanel>
                     </Border>
 

@@ -343,6 +343,32 @@ namespace ShuiHuEdit.App.ViewModels.Human
         /// <summary>是否有未落盘的修改（仅本职业）。</summary>
         public bool IsDirty { get { return ChangedCount > 0; } }
 
+        /// <summary>所属职业表（整条导入对话框需要用同一实例读写）。</summary>
+        public ShHuman Human { get { return _human; } }
+
+        /// <summary>本窗对应的职业 id。</summary>
+        public int ClassIndex { get { return _cls; } }
+
+        /// <summary>
+        /// 整条导入：把 <paramref name="srcCls"/> 职业第 <paramref name="srcI"/> 条技能的 58 B
+        /// 整条覆盖到当前选中的技能（复刻旧版技能表的「整条导入」）。只改内存。
+        /// </summary>
+        /// <returns>true = 已覆盖并刷新；false = 未选中技能或参数非法。</returns>
+        public bool ImportFrom(int srcCls, int srcI)
+        {
+            if (_selectedIndex < 0 || _selectedIndex >= Skills.Count) return false;
+            if (srcCls < 0 || srcCls >= _human.Count) return false;
+            if (srcI < 0 || srcI >= _human.SkillCount(srcCls)) return false;
+
+            int rc = _human.SkillCopy(_human, _cls, _selectedIndex, srcCls, srcI);
+            if (rc != 0) return false;
+
+            Skills[_selectedIndex].Refresh();
+            LoadEditorValues();
+            AfterEdit();
+            return true;
+        }
+
         // ---------------------------------------------------------------- 编辑
 
         private void Snapshot()

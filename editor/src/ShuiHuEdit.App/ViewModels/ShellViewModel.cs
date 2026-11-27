@@ -176,8 +176,8 @@ namespace ShuiHuEdit.App.ViewModels
             {
                 new NavItemViewModel { Group = "工作区", Title = "存档", Icon = "\uE74E", Page = new Views.SavePage() },
                 new NavItemViewModel { Group = "工作区", Title = "道具", Icon = "\uE7BF", Page = new Views.GoodsPage() },
-                new NavItemViewModel { Group = "数据（只读/后期）", Title = "人物编辑", Badge = "P5", Icon = "\uE716", Page = new Views.HumanPage() },
-                new NavItemViewModel { Group = "数据（只读/后期）", Title = "关卡编辑", Badge = "P5", Icon = "\uE81E", Page = new Views.MapPage() },
+                new NavItemViewModel { Group = "数据（游戏本体）", Title = "人物编辑", Icon = "\uE716", Page = new Views.HumanPage() },
+                new NavItemViewModel { Group = "数据（游戏本体）", Title = "关卡编辑", Icon = "\uE81E", Page = new Views.MapPage() },
                 new NavItemViewModel { Group = "其他", Title = "设置", Icon = "\uE713", Page = new Views.SettingsPage() },
                 new NavItemViewModel { Group = "其他", Title = "关于", Icon = "\uE946", Page = new Views.AboutPage() },
             };

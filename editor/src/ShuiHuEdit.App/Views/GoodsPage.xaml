@@ -241,15 +241,9 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Message}" Style="{StaticResource Text.Faint}"
-                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button Content="恢复道具表…" Width="120" Click="OnRestoreClick"
-                            ToolTip="从同目录 GOODS*.bak 备份恢复（覆盖前会先备份当前文件）" />
-                    <Button Content="写入道具表" Width="120" Margin="8,0,0,0"
-                            Style="{StaticResource Button.Accent}" Click="OnWriteClick"
-                            ToolTip="干跑预览 → 备份 → 原子写 → 重读校验" />
-                </StackPanel>
+                <!-- 写入 / 恢复只在顶部工具条（全局按钮）；本页不再放重复按钮，这一行只显示状态消息 -->
+                <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding Message}" Style="{StaticResource Text.Faint}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </Grid>
         </Grid>
     </Grid>
