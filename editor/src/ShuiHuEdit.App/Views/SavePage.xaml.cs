@@ -248,7 +248,7 @@ namespace ShuiHuEdit.App.Views
             if (string.IsNullOrEmpty(chosen)) return false;
 
             string confirm = "将用备份：\r\n" + chosen + "\r\n\r\n覆盖当前存档：\r\n" + _vm.SavePath +
-                             "\r\n\r\n恢复前会先把当前存档备份到 " + backupDir + "\\（失败则中止恢复）。";
+                             "\r\n\r\n（直接覆盖，不再额外备份当前存档；想回滚可再选一份更早的备份。）";
             if (_vm.IsDirty) confirm += "\r\n\r\n注意：当前有未保存的修改，恢复会丢弃它们。";
             confirm += "\r\n\r\n继续恢复？";
             if (MessageBox.Show(confirm, "恢复存档 — 确认", MessageBoxButton.YesNo,

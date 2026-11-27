@@ -1,5 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
 using System.Globalization;
 using ShuiHuEdit.App.Infrastructure;
 using ShuiHuEdit.Core;
@@ -41,13 +43,12 @@ namespace ShuiHuEdit.App.ViewModels.Human
         /// <summary>技能名（<see cref="NamesData.SkillName"/>，来自 EXE 字符串表）。</summary>
         public string Name { get { return NamesData.SkillName(Sid); } }
 
-        /// <summary>列表显示文本：<c>1 · Lv3 一鳴驚人 · 气45 · 威力-20【隐】</c>。</summary>
+        /// <summary>列表显示文本：<c>Lv3 一鳴驚人 · 气45 · 威力-20【隐】</c>（不显示记录序号，列表已按 Lv 排序）。</summary>
         public string Display
         {
             get
             {
-                string s = (Index + 1).ToString(CultureInfo.InvariantCulture) + " · Lv" +
-                           Level.ToString(CultureInfo.InvariantCulture) + " " + Name;
+                string s = "Lv" + Level.ToString(CultureInfo.InvariantCulture) + " " + Name;
                 if (Cost != 0) s += " · 气" + Cost.ToString(CultureInfo.InvariantCulture);
                 if (Power != 0)
                 {
@@ -190,6 +191,13 @@ namespace ShuiHuEdit.App.ViewModels.Human
                 Skills.Add(new SkillEntryViewModel(human, cls, i));
             }
 
+            // 左列按「学习等级(Lv)」升序显示；同等级保持记录顺序。
+            // 注意：底层 Skills 仍按记录下标存放，选中项用 SkillEntryViewModel.Index 映射回记录，
+            // 所以 _selectedIndex 的含义（记录下标）不变，字段读写逻辑不受排序影响。
+            SkillsView = new ListCollectionView(Skills);
+            SkillsView.SortDescriptions.Add(new SortDescription("Level", ListSortDirection.Ascending));
+            SkillsView.SortDescriptions.Add(new SortDescription("Index", ListSortDirection.Ascending));
+
             // 中栏 / 右栏的可见编辑单元
             for (int k = 0; k < 14; k++) Fields.Add(_allEditors[k]);
             for (int seg = 0; seg < 5; seg++)
@@ -215,8 +223,11 @@ namespace ShuiHuEdit.App.ViewModels.Human
 
         // ---------------------------------------------------------------- 对外数据
 
-        /// <summary>该职业的全部技能子项（左列列表）。</summary>
+        /// <summary>该职业的全部技能子项（按记录下标存放；界面用 <see cref="SkillsView"/> 显示）。</summary>
         public ObservableCollection<SkillEntryViewModel> Skills { get; private set; }
+
+        /// <summary>左列列表视图：按「学习等级(Lv)」升序，同等级按记录顺序。</summary>
+        public ListCollectionView SkillsView { get; private set; }
 
         /// <summary>中栏的 14 个标量字段编辑单元（2 列 × 7 行）。</summary>
         public ObservableCollection<FieldEditor> Fields { get; private set; }
@@ -415,6 +426,8 @@ namespace ShuiHuEdit.App.ViewModels.Human
 
         private void AfterEdit()
         {
+            // 学习等级可能被改 → 重新按 Lv 排序（列表位置会跟着动，选中项靠 Index 保持有效）
+            if (SkillsView != null) SkillsView.Refresh();
             for (int s = 0; s < Segments.Count; s++) Segments[s].RefreshNote();
             RaisePropertyChanged("SelectedInfo");
             RaisePropertyChanged("HiddenCount");

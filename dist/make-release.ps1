@@ -70,7 +70,13 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { Fail "build-editor.bat 失败（exit $LASTEXITCODE）" }
 } else {
     Write-Host '（-SkipBuild：跳过构建，使用现有 DLL）'
-    $gccVer = 'unknown (-SkipBuild)'
+    # 即使跳过构建也尽量记录 gcc 版本，便于追溯现有 DLL 的来源
+    $gccProbe = ''
+    if ($env:SHU_GCC) { $gccProbe = $env:SHU_GCC }
+    if (-not $gccProbe) { $gc = Get-Command gcc.exe -ErrorAction SilentlyContinue; if ($gc) { $gccProbe = $gc.Source } }
+    if (-not $gccProbe) { $sib2 = Join-Path $root '..\..\tools\mingw\mingw32\bin\gcc.exe'; if (Test-Path -LiteralPath $sib2) { $gccProbe = $sib2 } }
+    if ($gccProbe) { $gccVer = ((& $gccProbe --version 2>&1 | Select-Object -First 1) + '  (from existing DLL, -SkipBuild)') }
+    else { $gccVer = 'unknown (-SkipBuild)' }
 }
 
 # ---------------------------------------------------------------- 2) 校验 DLL

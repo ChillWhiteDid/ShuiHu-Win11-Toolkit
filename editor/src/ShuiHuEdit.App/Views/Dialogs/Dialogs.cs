@@ -27,7 +27,27 @@ namespace ShuiHuEdit.App.Views.Dialogs
         public static bool ConfirmWrite(Window owner, string title, string targetFile,
                                         IList<string> changeLines, string extraNote = null)
         {
-            Window dlg = CreateDialog(owner, title, 640, 520);
+            bool ok = false;
+            Window dlg = CreateWritePreviewWindow(title, targetFile, changeLines, extraNote,
+                                                  delegate(bool v) { ok = v; });
+            dlg.Owner = owner;
+            dlg.ShowDialog();
+            return ok;
+        }
+
+        /// <summary>
+        /// 构造「写入前干跑预览」窗口（只构造、不显示）。
+        /// <para>抽成公开方法是为了能**离屏渲染自检**：之前在同一个 ListBox 上先塞进 ScrollViewer、
+        /// 又设为 Border.Child，运行到用户点「写入」时才抛
+        /// “指定的元素已经是另一个元素的逻辑子元素”，smoke 抓不到。现在可以在验证脚本里
+        /// 直接构造并渲染这个窗口。</para>
+        /// </summary>
+        /// <param name="resultSink">点「写入并备份」时回调 true；取消/关窗不回调。</param>
+        public static Window CreateWritePreviewWindow(string title, string targetFile,
+                                                      IList<string> changeLines, string extraNote,
+                                                      Action<bool> resultSink)
+        {
+            Window dlg = CreateDialog(null, title, 640, 520);
 
             var root = new Grid();
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // 目标文件
@@ -42,16 +62,11 @@ namespace ShuiHuEdit.App.Views.Dialogs
 
             var list = new ListBox
             {
-                Margin = new Thickness(16, 4, 16, 8),
                 ItemsSource = changeLines,
                 FontFamily = new FontFamily("Consolas, Microsoft YaHei UI"),
-                FontSize = 12
-            };
-            var scroll = new ScrollViewer
-            {
-                Content = list,
-                Margin = new Thickness(16, 4, 16, 8),
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                FontSize = 12,
+                BorderThickness = new Thickness(0),
+                Background = Brush("Brush.Panel", Color.FromRgb(0x2B, 0x2D, 0x31))
             };
             var border = new Border
             {
@@ -79,11 +94,14 @@ namespace ShuiHuEdit.App.Views.Dialogs
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 12, 0, 0)
             };
-            bool ok = false;
             var btnOk = MakeButton("写入并备份", accent: true);
-            btnOk.Click += (s, e) => { ok = true; dlg.Close(); };
+            btnOk.Click += delegate
+            {
+                if (resultSink != null) resultSink(true);
+                dlg.Close();
+            };
             var btnCancel = MakeButton("取消", accent: false);
-            btnCancel.Click += (s, e) => dlg.Close();
+            btnCancel.Click += delegate { dlg.Close(); };
             buttons.Children.Add(btnCancel);
             buttons.Children.Add(btnOk);
             foot.Children.Add(buttons);
@@ -92,8 +110,7 @@ namespace ShuiHuEdit.App.Views.Dialogs
             root.Children.Add(foot);
 
             dlg.Content = root;
-            dlg.ShowDialog();
-            return ok;
+            return dlg;
         }
 
         // ---------------------------------------------------------------- 备份选择

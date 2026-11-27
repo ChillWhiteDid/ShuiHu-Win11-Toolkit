@@ -1166,8 +1166,9 @@ namespace ShuiHuEdit.App.ViewModels
         }
 
         /// <summary>
-        /// 从备份恢复：先备份当前文件（失败即中止）→ 用备份字节原子覆盖 → 重新载入。
-        /// 与草图 §7.7「恢复前再备份 + 失败中止」一致。
+        /// 从备份恢复：直接用备份字节原子覆盖当前存档 → 重新载入。
+        /// <para>用户口径（2026-11-27）：恢复本身就是回滚操作，**不再额外备份当前存档**；
+        /// 想再回滚就再选一份更早的备份即可。</para>
         /// </summary>
         public bool RestoreFrom(string backupPath, out string message, out string error)
         {
@@ -1180,31 +1181,31 @@ namespace ShuiHuEdit.App.ViewModels
                 return false;
             }
 
-            string bak;
+            byte[] bytes;
             try
             {
-                bak = FileIo.MakeSaveBackup(_path);
+                bytes = File.ReadAllBytes(backupPath);
             }
             catch (Exception ex)
             {
-                error = "恢复前备份当前存档失败，已中止（未改动任何文件）：" + ex.Message;
+                error = "读取备份文件失败（未改动任何文件）：" + ex.Message;
                 return false;
             }
 
             try
             {
-                FileIo.WriteAtomic(_path, File.ReadAllBytes(backupPath));
+                FileIo.WriteAtomic(_path, bytes);
             }
             catch (Exception ex)
             {
-                error = "恢复失败（覆盖目标文件出错）：" + ex.Message + "\r\n恢复前备份：" + bak;
+                error = "恢复失败（覆盖目标文件出错）：" + ex.Message;
                 return false;
             }
 
             int keep = SelectedRow == null ? -1 : SelectedRow.UnitIndex;
             string reloadError;
             bool ok = LoadInternal(_path, _goods, _human, keep, out reloadError);
-            message = "已从备份恢复：" + Path.GetFileName(backupPath) + "\r\n恢复前备份：" + bak;
+            message = "已从备份恢复：" + Path.GetFileName(backupPath);
             if (!ok)
             {
                 error = "恢复后重新解析失败：" + reloadError;

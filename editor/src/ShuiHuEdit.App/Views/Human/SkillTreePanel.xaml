@@ -71,7 +71,7 @@
                                            Style="{StaticResource Text.Faint}" Margin="0,3,0,0" />
                             </StackPanel>
                         </Border>
-                        <ListBox Grid.Row="1" ItemsSource="{Binding Skills}"
+                        <ListBox Grid.Row="1" ItemsSource="{Binding SkillsView}"
                                  SelectedItem="{Binding SelectedSkill, Mode=TwoWay}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>

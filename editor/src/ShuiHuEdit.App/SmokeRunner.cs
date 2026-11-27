@@ -119,6 +119,47 @@ namespace ShuiHuEdit.App
                 }
                 sb.AppendLine("screenshot = " + outPath + " (" + w + "x" + hh + ")");
                 sb.AppendLine("page = " + pageArg);
+
+                // 代码构建的「写入前干跑预览」对话框：构造 + 离屏渲染一次。
+                // 2026-11-27 用户点「写入」时报「指定的元素已经是另一个元素的逻辑子元素」：
+                // 同一个 ListBox 先塞进 ScrollViewer 又设为 Border.Child；只跑页面导航的 smoke 抓不到，
+                // 所以这里把对话框也构造一遍（不写盘、不弹给用户看，渲染到 smoke-dialog.png）。
+                try
+                {
+                    var dlgLines = new List<string>
+                    {
+                        "生命 131 → 150", "攻击 88 → 95", "移动 5 → 6"
+                    };
+                    Window dlg = Views.Dialogs.Dialogs.CreateWritePreviewWindow(
+                        "写入存档", "C:\\game\\Save\\save0.sav", dlgLines, "smoke：仅构造，不写盘", null);
+                    dlg.WindowStartupLocation = WindowStartupLocation.Manual;
+                    dlg.Left = -20000;
+                    dlg.Top = -20000;
+                    dlg.ShowInTaskbar = false;
+                    dlg.Show();
+                    Pump();
+                    dlg.UpdateLayout();
+
+                    int dw = (int)Math.Round(dlg.ActualWidth);
+                    int dh = (int)Math.Round(dlg.ActualHeight);
+                    if (dw <= 0 || dh <= 0) throw new InvalidOperationException("对话框尺寸非法：" + dw + "x" + dh);
+
+                    var drb = new RenderTargetBitmap(dw, dh, 96, 96, PixelFormats.Pbgra32);
+                    drb.Render(dlg);
+                    var denc = new PngBitmapEncoder();
+                    denc.Frames.Add(BitmapFrame.Create(drb));
+                    string dlgPath = Path.Combine(Path.GetDirectoryName(outPath) ?? ".", "smoke-dialog.png");
+                    using (var dfs = new FileStream(dlgPath, FileMode.Create, FileAccess.Write))
+                    {
+                        denc.Save(dfs);
+                    }
+                    dlg.Close();
+                    sb.AppendLine("dialog OK : 写入预览 " + dw + "x" + dh + " → " + dlgPath);
+                }
+                catch (Exception dex)
+                {
+                    errors.Add("写入预览对话框构造失败：" + dex);
+                }
             }
             catch (Exception ex)
             {
