@@ -1,0 +1,224 @@
+<Window x:Class="ShuiHuEdit.App.Views.Dialogs.SkillTreeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding HeaderTitle}"
+        Width="1080" Height="760" MinWidth="960" MinHeight="680"
+        Background="{StaticResource Brush.Bg}"
+        Foreground="{StaticResource Brush.Text}"
+        FontFamily="{StaticResource Font.Ui}" FontSize="{StaticResource Font.Size}"
+        UseLayoutRounding="True"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <!--
+        技能树子窗（草图 §5）：左列 = 该职业的全部 58 B 技能子项 + 51 B 记录 +0x1F 起 7 个技能槽（只读）；
+        中栏 = 14 个标量字段（2 列 × 7 行）；右栏 = 4 段 × 3 项段表 + 提示。
+        子窗只改内存（与人物页共用一个 ShHuman），落盘回人物页点「写入人物表」。
+        只使用主题资源键（Brush.* / Card / Text.* / Button.Accent）。
+    -->
+    <Window.Resources>
+        <Style x:Key="FieldBox" TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsError}" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                    <Setter Property="BorderThickness" Value="2" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SegLabel" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{StaticResource Brush.TextFaint}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题条 -->
+        <StackPanel Grid.Row="0" Margin="2,0,2,8">
+            <TextBlock Text="{Binding HeaderTitle}" FontSize="15" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding SelectedInfo}" Style="{StaticResource Text.Dim}" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="330" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ==================== 左列：技能列表 + 7 个技能槽 ==================== -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource Card}" Padding="0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Padding="12,10,12,6" BorderThickness="0,0,0,1"
+                                BorderBrush="{StaticResource Brush.Border}">
+                            <StackPanel>
+                                <TextBlock Text="技能子项（58 B / 条）" Style="{StaticResource Text.CardTitle}"
+                                           Margin="0" />
+                                <TextBlock Text="条数由记录 +0x2D 决定，本窗只改数值、不增删条数"
+                                           Style="{StaticResource Text.Faint}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <ListBox Grid.Row="1" ItemsSource="{Binding Skills}"
+                                 SelectedItem="{Binding SelectedSkill, Mode=TwoWay}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+
+                <!-- 记录 +0x1F 起 7 个技能槽（只读） -->
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,8,0,0">
+                    <StackPanel>
+                        <TextBlock Text="记录 +0x1F 起 7 个技能槽（只读）" Style="{StaticResource Text.CardTitle}"
+                                   Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{Binding Slots}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource Brush.PanelAlt}"
+                                            CornerRadius="3" Padding="6,2" Margin="0,2,6,2">
+                                        <TextBlock Text="{Binding Display}"
+                                                   FontFamily="Consolas, Microsoft YaHei UI" FontSize="11" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding SlotSummary}" Style="{StaticResource Text.Faint}"
+                                   Margin="0,4,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ==================== 右列：字段 + 段表 + 提示 ==================== -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="技能参数（58 B 子项）" Style="{StaticResource Text.CardTitle}" />
+                        <ItemsControl ItemsSource="{Binding Fields}" IsEnabled="{Binding HasSelection}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,14,2">
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Text.FieldLabel}"
+                                                   Width="88" />
+                                        <TextBox Style="{StaticResource FieldBox}" Width="78"
+                                                 IsEnabled="{Binding IsEnabled}"
+                                                 Text="{Binding Text, UpdateSourceTrigger=LostFocus}"
+                                                 KeyDown="OnFieldKeyDown" />
+                                        <TextBlock Text="{Binding RangeText}" Style="{StaticResource Text.Faint}"
+                                                   Width="64" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,8,0,8">
+                    <StackPanel>
+                        <TextBlock Text="攻击段表（+0x1C 起 5 段 × 6 B，Core 暴露前 4 段）"
+                                   Style="{StaticResource Text.CardTitle}" />
+                        <ItemsControl ItemsSource="{Binding Segments}" IsEnabled="{Binding HasSelection}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="52" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Title}"
+                                                   Style="{StaticResource Text.FieldLabel}" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,14,0">
+                                            <TextBlock Text="触发帧" Style="{StaticResource SegLabel}" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="62"
+                                                     Text="{Binding Frame.Text, UpdateSourceTrigger=LostFocus}"
+                                                     KeyDown="OnFieldKeyDown" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,14,0">
+                                            <TextBlock Text="倍率%" Style="{StaticResource SegLabel}" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="62"
+                                                     Text="{Binding Rate.Text, UpdateSourceTrigger=LostFocus}"
+                                                     KeyDown="OnFieldKeyDown" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="0,0,14,0">
+                                            <TextBlock Text="方向" Style="{StaticResource SegLabel}" />
+                                            <TextBox Style="{StaticResource FieldBox}" Width="52"
+                                                     Text="{Binding Dir.Text, UpdateSourceTrigger=LostFocus}"
+                                                     KeyDown="OnFieldKeyDown" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="4" Text="{Binding Note}" Style="{StaticResource Text.Faint}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="提示" Style="{StaticResource Text.CardTitle}" />
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <TextBlock TextWrapping="Wrap" LineHeight="20" Style="{StaticResource Text.Dim}"
+                                       Text="· SID 决定技能名与效果名，改 SID 会连带换名字（名字来自 EXE 字符串表，不在 HUMAN.HUM 里）。&#10;· 倍率在「保底伤害之后、防御 ×70% 之前」生效；每段独立重掷命中/暴击。&#10;· 段表 (触发帧 0 / 倍率 0) = 该段不触发；原版数据最多用 4 段。&#10;· 隐藏技：0 = 普通技能，1 = 隐藏技（需「古武術祕笈」）；只可改标志，不能增删技能条数。&#10;· 本窗改动只写内存；关窗后回人物页点「写入人物表」才会落盘。" />
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- 底部条 -->
+        <Grid Grid.Row="2" Margin="2,10,2,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="{Binding ChangedText}" Style="{StaticResource Text.Dim}"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="还原本窗修改" Width="120" Click="OnResetClick" />
+                <Button Content="关闭" Width="96" Margin="8,0,0,0" Style="{StaticResource Button.Accent}"
+                        Click="OnCloseClick" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

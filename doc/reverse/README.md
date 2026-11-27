@@ -1,0 +1,40 @@
+﻿# doc\reverse\ —— 逆向资料（迁自 `ShuiHu-Re`）
+
+本目录是《水浒传之梁山好汉》（`ShuiHu.org`）的逆向分析资料，**只读参考**，不是产品代码。
+迁移依据：`doc\编辑器重制与整合方案.md` §10（U8 已定案）。
+
+## 目录
+
+| 目录 | 内容 | 用途 |
+|---|---|---|
+| `core\`（3 份 / 560 KB） | `ShuiHu-分析报告.md`（唯一权威分析报告，464 KB）、`开发说明.md`（旧编辑器开发规格）、`ShuiHu-分析报告-错误模式与整改.md`（报告写作规范） | 数据格式的**唯一依据**；编辑器 C# 重写时逐节对照 |
+| `topics\`（16 份 / 791 KB） | PAB 脚本 / PANEL 压缩 / 字体 / 战斗系统 / 战斗结算 / 数值升级 / 技能与朝向 / 技能动作与防御 / 中立行为 / UI 层 / 动画时钟 / 商店窗口 / 单位绘制排查 / Win11 重实现规格 / 实现审阅 | 按主题查证 |
+| `evidence\`（9 个 / 260 KB） | `probe_stats.sav`（golden 主样本）、`probe_skill*.sav`（7 个隐藏技实验样本）、`probe_crit99_20261111.png`（Win98 实机证据） | golden / 单元测试的**唯一样本存放处** |
+
+## 规则
+
+1. **样本只有这一份**：测试代码用相对路径引用 `doc\reverse\evidence\`，不在 `editor\` 下另存副本（同一文件两处存在 → 改一处忘另一处）。
+2. **不改原文**：这些是历史取证记录，结论若有更新，写在 `doc\editor\` 或代码注释里并注明「与报告 §x 不一致，原因…」。
+3. **不做索引**：本目录不进 README 索引（方案 §10 的「临时文档」约定同样适用于逆向资料）。
+
+## 迁入清单与不迁清单（依据 §10）
+
+- **迁入**：3 份 core + 16 份 topics + 9 个证据样本，合计约 **1.54 MB**。
+- **不迁**（约 45 MB）：`_trash\`、`归档\`（43 份历史快照）、`__pycache__\`、`out\*.csv` / `*.PATCHED.*` / `rea-evidence-*.json` / `man-*.csv|png`、`design\`（旧 Win32 UI 草图）、`目录盘点与清理建议.md`、`技能平衡表.md|csv`，以及**用户明确决定不迁的 `报告审读清单.md`**。
+- **脚本只参考、不复制**：旧 `.ps1` / `.py`（`shuihu-fmt.ps1`、`save-parse.py`、`panel-decode.py`、`human-map-check.py` 等）**不进新仓库**，也不进构建链；新仓库构建只有 `build\*.bat` + `editor\ShuiHuEdit.sln`。需要时去旧目录 `ShuiHu\ShuiHu-Re\` 看。
+
+## 证据样本 SHA-256（迁入时核对）
+
+| 文件 | SHA-256 |
+|---|---|
+| `probe_stats.sav` | `1A75708FC9A94EEEB9B4AF63439452B3BCAC5ED842B01E8AA0B1A905B7F865D2` |
+| `probe_skill.sav` | `4E3DC1BAC3DF3B575B989B304CF4108493AE608743421C994469C3CAED2B6ED0` |
+| `probe_skill_1.sav` | `C50DE369B4D4F821738FFBA59447AB17320282249D1254BE148754234D2E04CF` |
+| `probe_skill_2.sav` | `1DAF90C3660CFA61E820893EF4D7D2461E54D1F4E9F80EF601C09BE558DC70B3` |
+| `probe_skill_3.sav` | `0A855CEFEA8EC447F7A3C16F18E5A85F73FEA13B734838FEF63947A5A9931DDD` |
+| `probe_skill_A.sav` | `441CD2974EC98D929B87A3E8B30DC661E4B460C0FF008B7A01A90551F6A6DE50` |
+| `probe_skill_B.sav` | `BCBE58602E1E2C915A4924824DC55F9721488F18B8B4474304667D6DD4DC846C` |
+| `probe_skill_C.sav` | `0990C454F148F1D851D49DEFA07EB8ABF88E8526C9FDFC3FE1E2752AA1D371A5` |
+| `probe_crit99_20261111.png` | `689C862435A38E824AD473ADA1F0D409C4509D6AE2C022ABCBF7DF38DC8FD261` |
+
+> 来源：`ShuiHu\ShuiHu-Re\`（2026-11-27 迁入）。原始目录仍在，需要历史快照（`归档\`）或未迁文件时从那里取。

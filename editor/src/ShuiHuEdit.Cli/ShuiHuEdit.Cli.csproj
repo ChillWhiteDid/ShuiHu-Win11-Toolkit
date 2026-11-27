@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    命令行：golden 生成器 / 排障入口。
+    - 兼容旧 CLI（shuihu-edit\bin\shuihu-edit-CLI.exe）的命令行表面，用于逐字节 golden 对拍；
+    - 额外提供 script 模式（方案 §8.1 第 4 条）使「同一操作序列」可复现。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ShuiHuEdit.Cli</RootNamespace>
+    <AssemblyName>ShuiHuEdit.Cli</AssemblyName>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- 控制台程序：输出走 UTF-8，避免中文在 GBK 控制台变问号。 -->
+    <DefineConstants>$(DefineConstants);CLI</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ShuiHuEdit.Core\ShuiHuEdit.Core.csproj" />
+  </ItemGroup>
+
+</Project>

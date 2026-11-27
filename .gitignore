@@ -7,7 +7,7 @@
 
 # ---------- 构建产物（build\*.bat 可重新生成） ----------
 /bin/ShuiHuDDraw.dll
-/probe/probe.exe
+/shim/probe/probe.exe
 
 # ---------- 运行时日志与帧导出（dump 每张 900KB，跑一次就有） ----------
 /bin/shim.log
@@ -24,7 +24,7 @@
 /out/tmp/
 
 # ---------- 探针运行输出（probe\probe.exe 生成） ----------
-/probe/out/
+/shim/probe/out/
 
 # ---------- 发布产物（dist\make-release.ps1 生成；附件走 GitHub Release，不入库） ----------
 /dist/staging/
@@ -39,3 +39,11 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# ---------- 编辑器构建产物（dotnet build 生成；build\build-editor.bat 可重建） ----------
+/editor/**/bin/
+/editor/**/obj/
+/editor/.vs/
+
+# ---------- 私有验证工程（P1 期间子代理用；out\tmp 已整体忽略） ----------
+/out/tmp/

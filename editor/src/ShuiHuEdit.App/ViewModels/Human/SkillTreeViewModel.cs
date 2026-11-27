@@ -1,0 +1,420 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using ShuiHuEdit.App.Infrastructure;
+using ShuiHuEdit.Core;
+
+namespace ShuiHuEdit.App.ViewModels.Human
+{
+    /// <summary>技能树子窗左列的一行：该职业第 i 条 58 B 技能子项。</summary>
+    public sealed class SkillEntryViewModel : ObservableObject
+    {
+        private readonly ShHuman _human;
+        private readonly int _cls;
+
+        public SkillEntryViewModel(ShHuman human, int cls, int index)
+        {
+            _human = human;
+            _cls = cls;
+            Index = index;
+            Refresh();
+        }
+
+        /// <summary>该职业内的技能下标（0 起）。</summary>
+        public int Index { get; private set; }
+
+        /// <summary>技能名字符串 id（子项 +0x00）。</summary>
+        public int Sid { get; private set; }
+
+        /// <summary>学习等级（+0x11）。</summary>
+        public int Level { get; private set; }
+
+        /// <summary>隐藏技标志（+0x05）。</summary>
+        public int Hidden { get; private set; }
+
+        /// <summary>气力消耗（+0x12）。</summary>
+        public int Cost { get; private set; }
+
+        /// <summary>威力（+0x08，s16）。</summary>
+        public int Power { get; private set; }
+
+        /// <summary>技能名（<see cref="NamesData.SkillName"/>，来自 EXE 字符串表）。</summary>
+        public string Name { get { return NamesData.SkillName(Sid); } }
+
+        /// <summary>列表显示文本：<c>1 · Lv3 一鳴驚人 · 气45 · 威力-20【隐】</c>。</summary>
+        public string Display
+        {
+            get
+            {
+                string s = (Index + 1).ToString(CultureInfo.InvariantCulture) + " · Lv" +
+                           Level.ToString(CultureInfo.InvariantCulture) + " " + Name;
+                if (Cost != 0) s += " · 气" + Cost.ToString(CultureInfo.InvariantCulture);
+                if (Power != 0)
+                {
+                    s += " · 威力" + (Power > 0 ? "+" : string.Empty) + Power.ToString(CultureInfo.InvariantCulture);
+                }
+                if (Hidden != 0) s += "【隐】";
+                return s;
+            }
+        }
+
+        /// <summary>从 Core 重读并重发通知。</summary>
+        public void Refresh()
+        {
+            Sid = _human.SkillSid(_cls, Index);
+            Level = _human.SkillLevel(_cls, Index);
+            Hidden = _human.SkillHidden(_cls, Index);
+            Cost = _human.SkillCost(_cls, Index);
+            Power = _human.SkillPower(_cls, Index);
+            RaisePropertyChanged("Sid");
+            RaisePropertyChanged("Level");
+            RaisePropertyChanged("Hidden");
+            RaisePropertyChanged("Cost");
+            RaisePropertyChanged("Power");
+            RaisePropertyChanged("Name");
+            RaisePropertyChanged("Display");
+        }
+    }
+
+    /// <summary>51 B 记录里 <c>+0x1F</c> 起 7 个技能槽中的一个（只读展示）。</summary>
+    public sealed class SkillSlotViewModel
+    {
+        /// <summary>槽序号（1 起）。</summary>
+        public int Index { get; set; }
+
+        /// <summary>该槽的原始字节值（u8）。</summary>
+        public int Value { get; set; }
+
+        /// <summary>显示文本：<c>槽1 = 0</c>。</summary>
+        public string Display
+        {
+            get { return "槽" + Index.ToString(CultureInfo.InvariantCulture) + " = " + Value.ToString(CultureInfo.InvariantCulture); }
+        }
+    }
+
+    /// <summary>段表一行（4 段 × {触发帧, 倍率%, 方向}）；空段（全 0）在界面上标注「不触发」。</summary>
+    public sealed class SegmentRowViewModel : ObservableObject
+    {
+        public SegmentRowViewModel(int seg, FieldEditor frame, FieldEditor rate, FieldEditor dir)
+        {
+            Seg = seg;
+            Frame = frame;
+            Rate = rate;
+            Dir = dir;
+        }
+
+        /// <summary>段号（0 起）。</summary>
+        public int Seg { get; private set; }
+
+        /// <summary>段号显示文本（1 起）。</summary>
+        public string Title
+        {
+            get { return "段 " + (Seg + 1).ToString(CultureInfo.InvariantCulture); }
+        }
+
+        /// <summary>触发帧（+0x1C + seg*6 + 0）。</summary>
+        public FieldEditor Frame { get; private set; }
+
+        /// <summary>倍率%（+0x1C + seg*6 + 2），0 = 该段不触发。</summary>
+        public FieldEditor Rate { get; private set; }
+
+        /// <summary>方向偏移（+0x1C + seg*6 + 4），数据 0..3。</summary>
+        public FieldEditor Dir { get; private set; }
+
+        /// <summary>空段提示。</summary>
+        public string Note
+        {
+            get
+            {
+                if (Frame.Value == 0 && Rate.Value == 0) return "不触发（0/0）";
+                return string.Empty;
+            }
+        }
+
+        /// <summary>编辑后刷新备注。</summary>
+        public void RefreshNote()
+        {
+            RaisePropertyChanged("Note");
+        }
+    }
+
+    /// <summary>
+    /// 技能树子窗（草图 §5）的 ViewModel：显示某职业的全部 58 B 技能子项，逐字段编辑；
+    /// 底部附 51 B 记录 <c>+0x1F</c> 起 7 个技能槽的只读展示。
+    ///
+    /// <para><b>边界</b>：只改数值，**不增删技能条数**（条数 = 记录 +0x2D，改了会改变文件长度、
+    /// 破坏后续记录偏移，Core 也不提供写入口）；隐藏技标志（+0x05）可改。</para>
+    ///
+    /// <para><b>写盘</b>：子窗只改内存（与人物页共用同一个 <see cref="ShHuman"/> 实例），
+    /// 落盘统一走人物页的「写入人物表」（草图 §5.7「应用 = 只写主窗内存，落盘仍在主窗」）。</para>
+    /// </summary>
+    public sealed class SkillTreeViewModel : ObservableObject
+    {
+        private readonly ShHuman _human;
+        private readonly int _cls;
+        private readonly Action _onChanged;
+
+        private readonly FieldEditor[] _allEditors;    // 26 项，下标与 SkillFields.All 对齐
+        private int[] _origSkill;                      // n × 26
+        private int _selectedIndex = -1;
+
+        /// <param name="human">已载入的职业表（子窗直接改它的内存）。</param>
+        /// <param name="cls">职业 id（0..71）。</param>
+        /// <param name="onChanged">任一字段改动后的回调（人物页用来刷新摘要与脏标记）。</param>
+        public SkillTreeViewModel(ShHuman human, int cls, Action onChanged)
+        {
+            if (human == null) throw new ArgumentNullException("human");
+            _human = human;
+            _cls = cls;
+            _onChanged = onChanged;
+
+            int n = human.SkillCount(cls);
+            if (n > ShHuman.SkillMax) n = ShHuman.SkillMax;
+
+            Skills = new ObservableCollection<SkillEntryViewModel>();
+            Fields = new ObservableCollection<FieldEditor>();
+            Segments = new ObservableCollection<SegmentRowViewModel>();
+            Slots = new ObservableCollection<SkillSlotViewModel>();
+
+            _allEditors = new FieldEditor[SkillFields.Count];
+            for (int k = 0; k < SkillFields.Count; k++)
+            {
+                int field = k;
+                SkillFieldDef def = SkillFields.All[k];
+                _allEditors[k] = new FieldEditor(def.Label, def.Min, def.Max,
+                    delegate(int v) { return ApplyField(field, v); });
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                Skills.Add(new SkillEntryViewModel(human, cls, i));
+            }
+
+            // 中栏 / 右栏的可见编辑单元
+            for (int k = 0; k < 14; k++) Fields.Add(_allEditors[k]);
+            for (int seg = 0; seg < 4; seg++)
+            {
+                int baseIndex = SkillFields.SegmentStart + seg * 3;
+                Segments.Add(new SegmentRowViewModel(seg,
+                    _allEditors[baseIndex], _allEditors[baseIndex + 1], _allEditors[baseIndex + 2]));
+            }
+
+            // +0x1F 起 7 个技能槽（只读展示）
+            for (int s = 0; s < 7; s++)
+            {
+                Slots.Add(new SkillSlotViewModel
+                {
+                    Index = s + 1,
+                    Value = human.U8(cls, 0x1F + s)
+                });
+            }
+
+            Snapshot();
+            SelectedIndex = Skills.Count > 0 ? 0 : -1;
+        }
+
+        // ---------------------------------------------------------------- 对外数据
+
+        /// <summary>该职业的全部技能子项（左列列表）。</summary>
+        public ObservableCollection<SkillEntryViewModel> Skills { get; private set; }
+
+        /// <summary>中栏的 14 个标量字段编辑单元（2 列 × 7 行）。</summary>
+        public ObservableCollection<FieldEditor> Fields { get; private set; }
+
+        /// <summary>右栏段表 4 行。</summary>
+        public ObservableCollection<SegmentRowViewModel> Segments { get; private set; }
+
+        /// <summary>记录 +0x1F 起 7 个技能槽（只读）。</summary>
+        public ObservableCollection<SkillSlotViewModel> Slots { get; private set; }
+
+        /// <summary>当前选中的技能行。</summary>
+        public SkillEntryViewModel SelectedSkill
+        {
+            get { return _selectedIndex >= 0 && _selectedIndex < Skills.Count ? Skills[_selectedIndex] : null; }
+            set
+            {
+                int idx = value == null ? -1 : value.Index;
+                if (idx == _selectedIndex) return;
+                _selectedIndex = idx;
+                LoadEditorValues();
+                RaisePropertyChanged("SelectedSkill");
+                RaisePropertyChanged("HasSelection");
+                RaisePropertyChanged("SelectedInfo");
+            }
+        }
+
+        /// <summary>选中下标（-1 = 无）。</summary>
+        public int SelectedIndex
+        {
+            get { return _selectedIndex; }
+            set
+            {
+                if (value == _selectedIndex) return;
+                _selectedIndex = value;
+                LoadEditorValues();
+                RaisePropertyChanged("SelectedSkill");
+                RaisePropertyChanged("HasSelection");
+                RaisePropertyChanged("SelectedInfo");
+            }
+        }
+
+        /// <summary>是否有选中技能。</summary>
+        public bool HasSelection { get { return _selectedIndex >= 0; } }
+
+        /// <summary>窗口标题：<c>技能树 — 鲁智深（职业 16）· 12 条技能 · 隐藏技 0 条</c>。</summary>
+        public string HeaderTitle
+        {
+            get
+            {
+                return "技能树 — " + NamesData.CharName(_cls) + "（职业 " +
+                       _cls.ToString(CultureInfo.InvariantCulture) + "）· " +
+                       Skills.Count.ToString(CultureInfo.InvariantCulture) + " 条技能 · 隐藏技 " +
+                       HiddenCount.ToString(CultureInfo.InvariantCulture) + " 条";
+            }
+        }
+
+        /// <summary>该职业隐藏技条数。</summary>
+        public int HiddenCount
+        {
+            get
+            {
+                int c = 0;
+                for (int i = 0; i < Skills.Count; i++) if (Skills[i].Hidden != 0) c++;
+                return c;
+            }
+        }
+
+        /// <summary>当前选中技能的一行摘要（名字 / SID / 类别 / 段数）。</summary>
+        public string SelectedInfo
+        {
+            get
+            {
+                SkillEntryViewModel s = SelectedSkill;
+                if (s == null) return "（该职业没有技能子项）";
+                return string.Format("{0} · SID {1} · 类别 {2} · 学习等级 {3}",
+                    s.Name, s.Sid, _human.SkillCat(_cls, s.Index), s.Level);
+            }
+        }
+
+        /// <summary>7 个技能槽按 u16 读出来的 4 个值（旧记录里奇数槽恒 0）。</summary>
+        public string SlotSummary
+        {
+            get
+            {
+                var sb = new System.Text.StringBuilder();
+                for (int k = 0; k + 1 < Slots.Count; k += 2)
+                {
+                    int v = Slots[k].Value | (Slots[k + 1].Value << 8);
+                    if (sb.Length > 0) sb.Append(" / ");
+                    sb.Append(v.ToString(CultureInfo.InvariantCulture));
+                }
+                return "按 u16 读：" + sb;
+            }
+        }
+
+        /// <summary>本窗内已改字段数。</summary>
+        public int ChangedCount
+        {
+            get
+            {
+                int changes = 0;
+                int n = Skills.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    for (int k = 0; k < SkillFields.Count; k++)
+                    {
+                        if (SkillFields.All[k].Get(_human, _cls, i) != _origSkill[i * SkillFields.Count + k]) changes++;
+                    }
+                }
+                return changes;
+            }
+        }
+
+        /// <summary>底部状态文本。</summary>
+        public string ChangedText
+        {
+            get
+            {
+                int c = ChangedCount;
+                return c == 0 ? "✓ 本职业无修改" : "● 本职业已改 " + c.ToString(CultureInfo.InvariantCulture) + " 处（关窗后回页面点「写入人物表」落盘）";
+            }
+        }
+
+        /// <summary>是否有未落盘的修改（仅本职业）。</summary>
+        public bool IsDirty { get { return ChangedCount > 0; } }
+
+        // ---------------------------------------------------------------- 编辑
+
+        private void Snapshot()
+        {
+            int n = Skills.Count;
+            _origSkill = new int[n * SkillFields.Count];
+            for (int i = 0; i < n; i++)
+            {
+                for (int k = 0; k < SkillFields.Count; k++)
+                {
+                    _origSkill[i * SkillFields.Count + k] = SkillFields.All[k].Get(_human, _cls, i);
+                }
+            }
+        }
+
+        /// <summary>把选中技能的 26 个字段回填到编辑单元（不触发回调）。</summary>
+        private void LoadEditorValues()
+        {
+            bool enabled = _selectedIndex >= 0;
+            for (int k = 0; k < SkillFields.Count; k++)
+            {
+                _allEditors[k].IsEnabled = enabled;
+                if (!enabled)
+                {
+                    _allEditors[k].SetValue(0);
+                    continue;
+                }
+                _allEditors[k].SetValue(SkillFields.All[k].Get(_human, _cls, _selectedIndex));
+            }
+            for (int s = 0; s < Segments.Count; s++) Segments[s].RefreshNote();
+        }
+
+        /// <summary>把一次合法编辑写进内存里的职业表。</summary>
+        private bool ApplyField(int k, int v)
+        {
+            if (_selectedIndex < 0) return false;
+            int rc = SkillFields.All[k].Set(_human, _cls, _selectedIndex, v);
+            if (rc != 0) return false;
+
+            Skills[_selectedIndex].Refresh();
+            AfterEdit();
+            return true;
+        }
+
+        private void AfterEdit()
+        {
+            for (int s = 0; s < Segments.Count; s++) Segments[s].RefreshNote();
+            RaisePropertyChanged("SelectedInfo");
+            RaisePropertyChanged("HiddenCount");
+            RaisePropertyChanged("HeaderTitle");
+            RaisePropertyChanged("ChangedCount");
+            RaisePropertyChanged("IsDirty");
+            RaisePropertyChanged("ChangedText");
+            if (_onChanged != null) _onChanged();
+        }
+
+        /// <summary>把本窗改过的字段还原成打开子窗时的样子（只影响本职业）。</summary>
+        public void ResetWindowEdits()
+        {
+            int n = Skills.Count;
+            for (int i = 0; i < n; i++)
+            {
+                for (int k = 0; k < SkillFields.Count; k++)
+                {
+                    int want = _origSkill[i * SkillFields.Count + k];
+                    if (SkillFields.All[k].Get(_human, _cls, i) == want) continue;
+                    SkillFields.All[k].Set(_human, _cls, i, want);
+                }
+                Skills[i].Refresh();
+            }
+            LoadEditorValues();
+            AfterEdit();
+        }
+    }
+}

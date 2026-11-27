@@ -27,8 +27,8 @@ if not defined GCC (
   exit /b 2
 )
 
-echo [1/2] compiling src\shim.c ...
-"%GCC%" -O2 -Wall -shared -static-libgcc -o "%ROOT%\bin\ShuiHuDDraw.dll" "%ROOT%\src\shim.c" -Wl,--kill-at -luser32 -lgdi32 -lwinmm -lm
+echo [1/2] compiling shim\shim.c ...
+"%GCC%" -O2 -Wall -shared -static-libgcc -o "%ROOT%\bin\ShuiHuDDraw.dll" "%ROOT%\shim\shim.c" -Wl,--kill-at -luser32 -lgdi32 -lwinmm -lm
 if errorlevel 1 (
   echo [FAIL] compile error
   exit /b 1

@@ -4,9 +4,10 @@
   做什么：
     1) 定位 gcc（SHU_GCC -> PATH -> 仓库同级 tools\mingw）并构建 bin\ShuiHuDDraw.dll
     2) 校验 DLL（存在 / 体积 / 导出 DllGetClassObject、DllCanUnloadNow）
-    3) 组装 dist\staging\ShuiHu-Win11-Layer-v<版本>\
+    2b) 构建编辑器（build\build-editor.bat）并校验 ShuiHuEdit.exe + ShuiHuEdit.Core.dll
+    3) 组装 dist\staging\ShuiHu-Win11-Layer-v<版本>\（中间层 + 编辑器 + 启动脚本 + 文档）
     4) 压缩成 dist\ShuiHu-Win11-Layer-v<版本>.zip
-    5) 生成 dist\SHA256SUMS.txt（zip + DLL）
+    5) 生成 dist\SHA256SUMS.txt（zip + DLL + 编辑器）
 
   用法：
     powershell -NoProfile -ExecutionPolicy Bypass -File dist\make-release.ps1 -Version 1.0
@@ -19,7 +20,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0',
+    [string]$Version = '2.0',
     [switch]$SkipBuild
 )
 
@@ -63,6 +64,10 @@ if (-not $SkipBuild) {
     Step '构建中间层 (build\build-shim.bat)'
     & cmd /c "`"$(Join-Path $root 'build\build-shim.bat')`""
     if ($LASTEXITCODE -ne 0) { Fail "build-shim.bat 失败（exit $LASTEXITCODE）" }
+
+    Step '构建编辑器 (build\build-editor.bat)'
+    & cmd /c "`"$(Join-Path $root 'build\build-editor.bat')`""
+    if ($LASTEXITCODE -ne 0) { Fail "build-editor.bat 失败（exit $LASTEXITCODE）" }
 } else {
     Write-Host '（-SkipBuild：跳过构建，使用现有 DLL）'
     $gccVer = 'unknown (-SkipBuild)'
@@ -88,6 +93,22 @@ if (Test-Path -LiteralPath $objdump) {
 $dllHash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
 Write-Host ("sha256 : $dllHash")
 
+# ---------------------------------------------------------------- 2b) 校验编辑器产物
+Step '校验编辑器产物'
+$editorOut = Join-Path $root 'editor\src\ShuiHuEdit.App\bin\Release\net48'
+$editorExe = Join-Path $editorOut 'ShuiHuEdit.exe'
+$editorCore = Join-Path $editorOut 'ShuiHuEdit.Core.dll'
+if (-not (Test-Path -LiteralPath $editorExe))  { Fail "编辑器 exe 不存在: $editorExe（先跑 build\build-editor.bat）" }
+if (-not (Test-Path -LiteralPath $editorCore)) { Fail "编辑器 Core.dll 不存在: $editorCore" }
+$editorExeInfo = Get-Item -LiteralPath $editorExe
+$editorCoreInfo = Get-Item -LiteralPath $editorCore
+if ($editorExeInfo.Length -lt 50KB) { Fail ("编辑器 exe 体积异常: " + $editorExeInfo.Length + ' B') }
+Write-Host ("editor : $($editorExeInfo.Name)  $($editorExeInfo.Length) B")
+Write-Host ("core   : $($editorCoreInfo.Name)  $($editorCoreInfo.Length) B")
+$editorExeHash = (Get-FileHash -LiteralPath $editorExe -Algorithm SHA256).Hash
+$editorCoreHash = (Get-FileHash -LiteralPath $editorCore -Algorithm SHA256).Hash
+Write-Host ("editor sha256 : $editorExeHash")
+
 # ---------------------------------------------------------------- 3) 组装
 Step '组装便携包目录'
 if (Test-Path -LiteralPath $pkg) {
@@ -95,7 +116,7 @@ if (Test-Path -LiteralPath $pkg) {
     Remove-Item -LiteralPath $pkg -Recurse -Force
 }
 New-Item -ItemType Directory -Path $pkg -Force | Out-Null
-foreach ($d in @('bin', 'game', 'doc')) { New-Item -ItemType Directory -Path (Join-Path $pkg $d) -Force | Out-Null }
+foreach ($d in @('bin', 'game', 'doc', 'editor')) { New-Item -ItemType Directory -Path (Join-Path $pkg $d) -Force | Out-Null }
 
 # (源路径, 包内相对路径)
 $files = @(
@@ -107,12 +128,17 @@ $files = @(
     @{ src = 'dist\wrap\install.bat';      dst = 'install.bat' },
     @{ src = 'dist\wrap\uninstall.bat';    dst = 'uninstall.bat' },
     @{ src = 'dist\wrap\start-game.bat';   dst = 'start-game.bat' },
-    @{ src = 'doc\使用说明.md';            dst = '使用说明.md' },
+    @{ src = 'doc\shim\使用说明.md';       dst = '使用说明.md' },
     @{ src = 'README.md';                  dst = 'README.md' },
     @{ src = 'LICENSE';                    dst = 'LICENSE' },
-    @{ src = 'doc\中间层说明.md';          dst = 'doc\中间层说明.md' },
-    @{ src = 'doc\BGM与F11验收证据.md';    dst = 'doc\BGM与F11验收证据.md' },
-    @{ src = 'doc\使用说明.md';            dst = 'doc\使用说明.md' }
+    @{ src = 'doc\shim\中间层说明.md';     dst = 'doc\中间层说明.md' },
+    @{ src = 'doc\shim\BGM与F11验收证据.md'; dst = 'doc\BGM与F11验收证据.md' },
+    @{ src = 'doc\shim\使用说明.md';       dst = 'doc\使用说明.md' },
+    @{ src = 'editor\src\ShuiHuEdit.App\bin\Release\net48\ShuiHuEdit.exe';      dst = 'editor\ShuiHuEdit.exe' },
+    @{ src = 'editor\src\ShuiHuEdit.App\bin\Release\net48\ShuiHuEdit.Core.dll'; dst = 'editor\ShuiHuEdit.Core.dll' },
+    @{ src = 'tools\start-editor.ps1';     dst = 'start-editor.ps1' },
+    @{ src = 'dist\wrap\start-editor.bat'; dst = 'start-editor.bat' },
+    @{ src = 'doc\editor\使用说明.md';     dst = 'doc\编辑器使用说明.md' }
 )
 foreach ($f in $files) {
     $src = Join-Path $root $f.src
@@ -154,7 +180,9 @@ $info = @(
     ("packed : " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')),
     ("gcc    : " + $gccVer),
     ("dll    : bin\ShuiHuDDraw.dll  $($dllInfo.Length) B"),
-    ("sha256 : " + $dllHash)
+    ("sha256 : " + $dllHash),
+    ("editor : editor\ShuiHuEdit.exe  $($editorExeInfo.Length) B  sha256 " + $editorExeHash),
+    ("editor : editor\ShuiHuEdit.Core.dll  $($editorCoreInfo.Length) B  sha256 " + $editorCoreHash)
 )
 [IO.File]::WriteAllText((Join-Path $pkg 'build-info.txt'),
     (($info -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($true)))
@@ -176,7 +204,9 @@ Step '生成 SHA256SUMS.txt'
 $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash
 $lines = @(
     ("$zipHash  $pkgName.zip"),
-    ("$dllHash  bin/ShuiHuDDraw.dll")
+    ("$dllHash  bin/ShuiHuDDraw.dll"),
+    ("$editorExeHash  editor/ShuiHuEdit.exe"),
+    ("$editorCoreHash  editor/ShuiHuEdit.Core.dll")
 )
 [IO.File]::WriteAllText($sumPath, (($lines -join "`r`n") + "`r`n"), (New-Object Text.ASCIIEncoding))
 Write-Host ("sums   : $sumPath")
@@ -189,6 +219,10 @@ Write-Host ("目录   : $pkg")
 Write-Host ("zip    : $zipPath  ({0:N1} KB)" -f ($zipInfo.Length / 1KB))
 Write-Host ("SHA256 : $zipHash")
 Write-Host ''
+Write-Host '启动方式：'
+Write-Host '  跑游戏   : start-game.bat'
+Write-Host '  改存档   : start-editor.bat'
+Write-Host ''
 Write-Host '包内文件：'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $za = [IO.Compression.ZipFile]::OpenRead($zipPath)
@@ -198,5 +232,5 @@ try {
     }
 } finally { $za.Dispose() }
 Write-Host ''
-Write-Host '下一步：解压到干净目录实测（见 doc\发布流程.md §3 自检清单），然后打 tag 推送。'
+Write-Host '下一步：解压到干净目录实测（见 doc\shim\发布流程.md §3 自检清单），然后打 tag 推送。'
 exit 0
