@@ -18,8 +18,8 @@ namespace ShuiHuEdit.Core
     /// </summary>
     public static class NamesData
     {
-        /// <summary>角色名表条数（对应旧 <c>SH_CHAR_NAMES_count</c>）。索引 = 类型 id。</summary>
-        public const int CharNameCount = 40;
+        /// <summary>角色名表条数（对应旧 <c>SH_CHAR_NAMES_count</c>；EXE 名表全 72 项）。索引 = 类型 id。</summary>
+        public const int CharNameCount = 72;
 
         /// <summary>技能名表条数（对应旧 <c>SH_SKILL_NAMES_count</c>）。索引 = 武功记录 <c>+0</c> 的字符串 id。</summary>
         public const int SkillNameCount = 256;
@@ -30,7 +30,7 @@ namespace ShuiHuEdit.Core
         /// <summary>关卡表里非空槽的数量（63 个有效关卡，顺序即关卡加载顺序）。</summary>
         public const int ValidLevelCount = 63;
 
-        /// <summary>角色名：索引 = 类型 id（0=武龍 … 17=劉唐，≥18 为 NPC/杂兵）。</summary>
+        /// <summary>角色名：索引 = 类型 id（0..71；0=武龍 … 39=教頭，40..71 为 NPC/首领，取自 EXE PTR_DAT_00443A5C 全表）。</summary>
         public static readonly string[] CharNames =
         {
             "武龍",
@@ -73,6 +73,39 @@ namespace ShuiHuEdit.Core
             "家人",
             "都頭",
             "教頭",
+            // 40..71：从 ShuiHu.exe 的 PTR_DAT_00443A5C 名表逐项提取（VA 0x443A5C，Big5 解码）
+            "莊客",
+            "莊客",
+            "縣尉",
+            "騎兵",
+            "囉嘍",
+            "囉嘍",
+            "公孫勝",
+            "白勝",
+            "朱仝",
+            "李吉",
+            "阮小二",
+            "阮小五",
+            "阮小七",
+            "吳用",
+            "何濤",
+            "周通",
+            "高俅",
+            "高衙內",
+            "晁蓋",
+            "陳達",
+            "雷橫",
+            "劉唐",
+            "鄧龍",
+            "富安",
+            "陸謙",
+            "頭領",
+            "刺客",
+            "徒弟",
+            "王倫",
+            "杜遷",
+            "宋萬",
+            "洪教頭",
         };
 
         /// <summary>技能名：索引 = 武功记录 <c>+0</c> 的字符串 id（EXE VA <c>0x443BC4</c>）。</summary>

@@ -124,7 +124,9 @@
         <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="6,4" />
+        <!-- 垂直内边距 2：文本框高 26/28 时内容区仍有 ~20px，避免 125%/150% DPI 下
+             「8」「9」这类高字形顶部被 ScrollViewer 裁掉（用户反馈 X/Y 输入框文字显示不全）。 -->
+        <Setter Property="Padding" Value="6,2" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="CaretBrush" Value="{StaticResource Brush.Text}" />

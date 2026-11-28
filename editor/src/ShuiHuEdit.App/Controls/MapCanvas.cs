@@ -19,7 +19,8 @@ namespace ShuiHuEdit.App.Controls
     /// 再一次性 <see cref="DrawingContext.DrawImage"/>；不做整张地图的超大位图（54×54 的最大图若 1:1 合成要 49 MB）。
     /// 图块像素按需解码并缓存（<see cref="MapLevelData"/>），平移/缩放时只重合成、不重复解码 GRP。</para>
     ///
-    /// <para><b>交互</b>：左键单击 = 选格（画布把 (gx,gy) 通过 <see cref="CellClicked"/> 抛出）；
+    /// <para><b>高亮</b>：绿框 = 鼠标悬停格，红框 = 选中布阵记录所在格，都是**只有边框**（内部透明，保持地图内容）；</para>
+        /// <para><b>交互</b>：左键单击 = 选格（画布把 (gx,gy) 通过 <see cref="CellClicked"/> 抛出）；
     /// 左键拖动 = 平移（图块板选中图块后 = 连续涂格，通过 <see cref="CellClicked"/> 逐格抛出）；
     /// 中键/右键拖动 = 平移；滚轮 = 以鼠标位置为锚在 25%/100%/200%/400% 之间缩放。</para>
     /// </summary>
@@ -62,6 +63,26 @@ namespace ShuiHuEdit.App.Controls
             "PaintTile", typeof(int), typeof(MapCanvas),
             new FrameworkPropertyMetadata(0));
 
+        /// <summary>矩形选择起点 X（-1 = 无）；区域内每格画蓝框、起点画红框。</summary>
+        public static readonly DependencyProperty RectX0Property = DependencyProperty.Register(
+            "RectX0", typeof(int), typeof(MapCanvas),
+            new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        /// <summary>矩形选择起点 Y（-1 = 无）。</summary>
+        public static readonly DependencyProperty RectY0Property = DependencyProperty.Register(
+            "RectY0", typeof(int), typeof(MapCanvas),
+            new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        /// <summary>矩形选择终点 X（-1 = 无）。</summary>
+        public static readonly DependencyProperty RectX1Property = DependencyProperty.Register(
+            "RectX1", typeof(int), typeof(MapCanvas),
+            new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        /// <summary>矩形选择终点 Y（-1 = 无）。</summary>
+        public static readonly DependencyProperty RectY1Property = DependencyProperty.Register(
+            "RectY1", typeof(int), typeof(MapCanvas),
+            new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender));
+
         // ---------------------------------------------------------------- 事件
 
         /// <summary>左键单击选格 / 画笔涂格：参数 (gx,gy)。</summary>
@@ -87,6 +108,20 @@ namespace ShuiHuEdit.App.Controls
         private int _pendingFocusGx = -1;
         private int _pendingFocusGy = -1;
         private bool _suppressZoomAnchor;
+
+        // 鼠标悬停格（绿框，-1 = 无）；只画菱形边框，不遮挡格内地图内容
+        private int _hoverGx = -1;
+        private int _hoverGy = -1;
+
+        // 合成缓存：记录上次合成时的相机/缩放/数据/网格/视口；悬停时只重画覆盖层，不重新合成整图
+        private MapLevelData _cmpData;
+        private int _cmpCamX;
+        private int _cmpCamY;
+        private double _cmpZoom = double.NaN;
+        private bool _cmpGrid;
+        private int _cmpVw;
+        private int _cmpVh;
+        private bool _composeDirty = true;
 
         private bool _leftDown;
         private bool _paintDragging;
@@ -156,11 +191,40 @@ namespace ShuiHuEdit.App.Controls
             set { SetValue(PaintTileProperty, value); }
         }
 
+        /// <summary>矩形选择起点 X（-1 = 无）。</summary>
+        public int RectX0
+        {
+            get { return (int)GetValue(RectX0Property); }
+            set { SetValue(RectX0Property, value); }
+        }
+
+        /// <summary>矩形选择起点 Y（-1 = 无）。</summary>
+        public int RectY0
+        {
+            get { return (int)GetValue(RectY0Property); }
+            set { SetValue(RectY0Property, value); }
+        }
+
+        /// <summary>矩形选择终点 X（-1 = 无）。</summary>
+        public int RectX1
+        {
+            get { return (int)GetValue(RectX1Property); }
+            set { SetValue(RectX1Property, value); }
+        }
+
+        /// <summary>矩形选择终点 Y（-1 = 无）。</summary>
+        public int RectY1
+        {
+            get { return (int)GetValue(RectY1Property); }
+            set { SetValue(RectY1Property, value); }
+        }
+
         // ---------------------------------------------------------------- 公开方法
 
-        /// <summary>请求重绘（数据在外部改过之后调用）。</summary>
+        /// <summary>请求重绘（数据在外部改过之后调用）。会强制重新合成整张地图。</summary>
         public void Refresh()
         {
+            _composeDirty = true;
             InvalidateVisual();
         }
 
@@ -291,6 +355,7 @@ namespace ShuiHuEdit.App.Controls
             c._pendingFocusGy = -1;
             c._unitOrder = null;
             c._dupSeen = null;
+            c._composeDirty = true;
             c.InvalidateVisual();
             c.RaiseViewChanged();
         }
@@ -472,22 +537,42 @@ namespace ShuiHuEdit.App.Controls
         private void RaiseHover(Point pos)
         {
             int gx, gy;
-            if (TryGetCell(pos, out gx, out gy))
+            bool onCell = TryGetCell(pos, out gx, out gy);
+            if (!onCell)
             {
-                var h = HoverCellChanged;
-                if (h != null) h(this, new MapCellEventArgs(gx, gy));
+                gx = -1;
+                gy = -1;
             }
-            else
+            // 绿框跟随鼠标：悬停格变化时重绘（只在边框层重画，见 DrawCellFrames）
+            if (gx != _hoverGx || gy != _hoverGy)
             {
-                var h = HoverCellChanged;
-                if (h != null) h(this, new MapCellEventArgs(-1, -1));
+                _hoverGx = gx;
+                _hoverGy = gy;
+                InvalidateVisual();
             }
+            var h = HoverCellChanged;
+            if (h != null) h(this, new MapCellEventArgs(gx, gy));
+        }
+
+        /// <summary>鼠标离开画布：清掉悬停绿框。</summary>
+        protected override void OnMouseLeave(MouseEventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hoverGx != -1 || _hoverGy != -1)
+            {
+                _hoverGx = -1;
+                _hoverGy = -1;
+                InvalidateVisual();
+            }
+            var h = HoverCellChanged;
+            if (h != null) h(this, new MapCellEventArgs(-1, -1));
         }
 
         private void RaiseCellClicked(int gx, int gy)
         {
             var h = CellClicked;
-            if (h != null) h(this, new MapCellEventArgs(gx, gy));
+            bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+            if (h != null) h(this, new MapCellEventArgs(gx, gy, shift));
         }
 
         private void RaiseViewChanged()
@@ -534,18 +619,43 @@ namespace ShuiHuEdit.App.Controls
                     CenterCamera();
                 }
                 ClampCamera();
-                ComposeMap(data);
-                if (ShowGrid && NormalizedZoom() >= 1.0) DrawGrid(data);
-                DrawCellHighlights(data);
-                DrawUnits(data);
+                // 合成结果缓存：只有相机/缩放/数据/网格/视口变化时才重新合成整张地图。
+                // 悬停绿框只重画覆盖层（DrawCellFrames），鼠标移动不再触发整图重绘（否则 54×54 图约 23 ms/次）。
+                bool sizeChanged = _vw != _cmpVw || _vh != _cmpVh;
+                bool needCompose = _composeDirty || sizeChanged
+                    || !ReferenceEquals(_cmpData, data)
+                    || _cmpCamX != _camX || _cmpCamY != _camY
+                    || Math.Abs(_cmpZoom - NormalizedZoom()) > 1e-9
+                    || _cmpGrid != ShowGrid;
+                if (needCompose)
+                {
+                    ComposeMap(data);
+                    if (ShowGrid && NormalizedZoom() >= 1.0) DrawGrid(data);
+                    DrawUnits(data);
+                    _cmpData = data;
+                    _cmpCamX = _camX;
+                    _cmpCamY = _camY;
+                    _cmpZoom = NormalizedZoom();
+                    _cmpGrid = ShowGrid;
+                    _cmpVw = _vw;
+                    _cmpVh = _vh;
+                    _composeDirty = false;
+                    _bmp.WritePixels(new Int32Rect(0, 0, _vw, _vh), _buf, _vw * 4, 0);
+                }
             }
             else
             {
                 FillBuffer(0x12, 0x14, 0x18);
+                _bmp.WritePixels(new Int32Rect(0, 0, _vw, _vh), _buf, _vw * 4, 0);
+                _cmpData = null;
+                _composeDirty = false;
             }
 
-            _bmp.WritePixels(new Int32Rect(0, 0, _vw, _vh), _buf, _vw * 4, 0);
             dc.DrawImage(_bmp, new Rect(0, 0, _vw, _vh));
+
+            // 高亮框画在合成图之上：**只有菱形边框**（绿=鼠标悬停格，红=选中布阵记录格），
+            // 边框内部不填色，仍然显示地图格内容。
+            DrawCellFrames(dc);
         }
 
         private void EnsureViewportSize()
@@ -811,36 +921,94 @@ namespace ShuiHuEdit.App.Controls
             }
         }
 
-        /// <summary>当前格（绿菱形 / 自绘）与选中单位（红菱形 / 黄框）高亮。</summary>
-        private void DrawCellHighlights(MapLevelData data)
-        {
-            int h = data.Map.H;
+        /// <summary>悬停格绿框 / 选中布阵记录格红框 / 矩形选择蓝框的画笔（只画边框、不填充）。</summary>
+        private static readonly Pen HoverFramePen = MakeFramePen(Color.FromRgb(0x5C, 0xE8, 0x7A));
+        private static readonly Pen SelectedFramePen = MakeFramePen(Color.FromRgb(0xFF, 0x52, 0x52));
+        private static readonly Pen RectFramePen = MakeFrameThinPen(Color.FromRgb(0x4E, 0xA1, 0xFF));
 
-            int sel = SelectedUnit;
-            if (sel >= 0 && data.Act != null && sel < data.Act.Count)
+        private static Pen MakeFramePen(Color color)
+        {
+            var pen = new Pen(new SolidColorBrush(color), 2.0);
+            pen.Freeze();
+            return pen;
+        }
+
+        private static Pen MakeFrameThinPen(Color color)
+        {
+            var pen = new Pen(new SolidColorBrush(color), 1.4);
+            pen.Freeze();
+            return pen;
+        }
+
+        /// <summary>
+        /// 在合成图之上画高亮框（**只有菱形边框**，内部透明、保留地图格内容）：
+        /// <list type="bullet">
+        ///   <item>绿框 = 鼠标当前悬停格（真正的“光标”，跟着鼠标走）；</item>
+        ///   <item>红框 = 选中布阵记录所在格；没有选中记录时 = 当前格；有矩形选择时 = 矩形起点格；</item>
+        ///   <item>蓝框 = 矩形多选区域内的每一格（Shift+点击定义，用于批量新增/删除/设置图块）。</item>
+        /// </list>
+        /// </summary>
+        private void DrawCellFrames(DrawingContext dc)
+        {
+            MapLevelData data = Data;
+            if (data == null || data.Map == null || _bmp == null) return;
+            int h = data.Map.H;
+            int w = data.Map.W;
+            double zoom = NormalizedZoom();
+
+            int rx0 = RectX0, ry0 = RectY0, rx1 = RectX1, ry1 = RectY1;
+            bool hasRect = rx0 >= 0 && ry0 >= 0 && rx1 >= 0 && ry1 >= 0
+                           && rx0 <= rx1 && ry0 <= ry1 && rx0 < w && ry0 < h;
+
+            if (hasRect)
             {
-                int ux = data.Act.Get(sel, ActFields.X, 2);
-                int uy = data.Act.Get(sel, ActFields.Y, 2);
-                if (ux >= 0 && uy >= 0 && ux < data.Map.W && uy < data.Map.H)
+                for (int gy2 = ry0; gy2 <= ry1 && gy2 < h; gy2++)
+                    for (int gx2 = rx0; gx2 <= rx1 && gx2 < w; gx2++)
+                        DrawCellFrame(dc, gx2, gy2, h, zoom, RectFramePen);
+                DrawCellFrame(dc, rx0, ry0, h, zoom, SelectedFramePen);
+            }
+            else
+            {
+                // 红框：有选中布阵记录 → 该记录所在格；没有选中记录 → 当前格（点空白格选中的「待新增」位置）
+                int sel = SelectedUnit;
+                bool drewRed = false;
+                if (sel >= 0 && data.Act != null && sel < data.Act.Count)
                 {
-                    int px = (h - uy + ux) * MapLevelData.StepX;
-                    int py = (ux + uy) * MapLevelData.StepY;
-                    GrpTile g1 = data.GetGridTile(1);   // GRID 条目 1 = 红菱形
-                    if (g1 != null) Blit(g1, px, py, 0);
-                    else DrawDiamondOutline(px, py, 0xFF, 0xC8, 0x50);
+                    int ux = data.Act.Get(sel, ActFields.X, 2);
+                    int uy = data.Act.Get(sel, ActFields.Y, 2);
+                    if (ux >= 0 && uy >= 0 && ux < w && uy < h)
+                    {
+                        DrawCellFrame(dc, ux, uy, h, zoom, SelectedFramePen);
+                        drewRed = true;
+                    }
+                }
+                if (!drewRed)
+                {
+                    int cx0 = CurrentX, cy0 = CurrentY;
+                    if (cx0 >= 0 && cy0 >= 0 && cx0 < w && cy0 < h)
+                        DrawCellFrame(dc, cx0, cy0, h, zoom, SelectedFramePen);
                 }
             }
 
-            int gx0 = CurrentX;
-            int gy0 = CurrentY;
-            if (gx0 >= 0 && gy0 >= 0 && gx0 < data.Map.W && gy0 < data.Map.H)
-            {
-                int px = (h - gy0 + gx0) * MapLevelData.StepX;
-                int py = (gx0 + gy0) * MapLevelData.StepY;
-                GrpTile g0 = data.GetGridTile(0);       // GRID 条目 0 = 绿菱形
-                if (g0 != null) Blit(g0, px, py, 0);
-                else DrawDiamondOutline(px, py, 0x62, 0xE0, 0x82);
-            }
+            if (_hoverGx >= 0 && _hoverGy >= 0 && _hoverGx < w && _hoverGy < h)
+                DrawCellFrame(dc, _hoverGx, _hoverGy, h, zoom, HoverFramePen);
+        }
+
+        /// <summary>画一个格子的菱形边框（四边线，不填色）。</summary>
+        private void DrawCellFrame(DrawingContext dc, int gx, int gy, int h, double zoom, Pen pen)
+        {
+            double cx = ((h - gy + gx) * MapLevelData.StepX - _camX) * zoom;
+            double cy = ((gx + gy) * MapLevelData.StepY - _camY) * zoom;
+            double rx = MapLevelData.StepX * zoom;
+            double ry = MapLevelData.StepY * zoom;
+            var top = new Point(cx, cy - ry);
+            var right = new Point(cx + rx, cy);
+            var bottom = new Point(cx, cy + ry);
+            var left = new Point(cx - rx, cy);
+            dc.DrawLine(pen, top, right);
+            dc.DrawLine(pen, right, bottom);
+            dc.DrawLine(pen, bottom, left);
+            dc.DrawLine(pen, left, top);
         }
 
         /// <summary>画一个格子的菱形轮廓（缺 GRID.GRP 时的降级）。</summary>
@@ -910,8 +1078,6 @@ namespace ShuiHuEdit.App.Controls
 
                 int px = (h - gy + gx) * MapLevelData.StepX + ox;
                 int py = (gx + gy) * MapLevelData.StepY + oy;
-
-                if (idx == selected) DrawDiamondOutline(px, py, 0xFF, 0xE0, 0x50);
 
                 if (team == 4)
                 {
@@ -1002,11 +1168,17 @@ namespace ShuiHuEdit.App.Controls
     /// <summary>画布格事件参数（gx/gy = -1 表示离开地图）。</summary>
     public sealed class MapCellEventArgs : EventArgs
     {
+        /// <summary>构造（无修饰键）。</summary>
+        public MapCellEventArgs(int gx, int gy) : this(gx, gy, false)
+        {
+        }
+
         /// <summary>构造。</summary>
-        public MapCellEventArgs(int gx, int gy)
+        public MapCellEventArgs(int gx, int gy, bool shift)
         {
             Gx = gx;
             Gy = gy;
+            Shift = shift;
         }
 
         /// <summary>格 X。</summary>
@@ -1014,5 +1186,8 @@ namespace ShuiHuEdit.App.Controls
 
         /// <summary>格 Y。</summary>
         public int Gy { get; private set; }
+
+        /// <summary>点击时是否按住 Shift（用于矩形多选）。</summary>
+        public bool Shift { get; private set; }
     }
 }

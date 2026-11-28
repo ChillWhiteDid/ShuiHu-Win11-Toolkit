@@ -65,6 +65,18 @@ namespace ShuiHuEdit.App.ViewModels
 
         private byte[] _copiedRecord;
 
+        // 矩形选择（先单击一格 → 按住 Shift 再点另一格）：x0/y0 = 起点（红框），x1/y1 = 终点；
+        // 任一为 -1 表示没有矩形选择。锚点单独保存，清空矩形时仍记得「从哪格开始」。
+        private int _rectX0 = -1;
+        private int _rectY0 = -1;
+        private int _rectX1 = -1;
+        private int _rectY1 = -1;
+        private int _anchorGx = -1;
+        private int _anchorGy = -1;
+
+        // 「新增单位」下拉框选中的单位类型（HUMAN/MAN 职业索引）
+        private int _newUnitType = 3;
+
         /// <summary>构造：准备下拉框选项（不载入数据）。</summary>
         public MapPageViewModel()
         {
@@ -89,6 +101,16 @@ namespace ShuiHuEdit.App.ViewModels
                 "5 移动到目标", "6 施放（特殊）", "7 待机/不可选", "8 未定", "9 新建对象（特殊）", "10 攻击变体",
             };
             for (int i = 0; i < actNames.Length; i++) ActionChoices.Add(new ChoiceItem { Id = i, Text = actNames[i] });
+
+            // 新增单位用的类型下拉：0..N 职业，文本「id 名字」（名字用 HUMAN 职业名表）
+            var unitTypes = new List<ChoiceItem>();
+            string[] charNames = NamesData.CharNames;
+            for (int i = 0; i < charNames.Length; i++)
+            {
+                unitTypes.Add(new ChoiceItem { Id = i, Text = i + " " + charNames[i] });
+            }
+            UnitTypeChoices = unitTypes;
+            _newUnitType = charNames.Length > 3 ? 3 : 0;
         }
 
         // ---------------------------------------------------------------- 事件
@@ -419,6 +441,131 @@ namespace ShuiHuEdit.App.ViewModels
         /// <summary>动作下拉选项。</summary>
         public IList<ChoiceItem> ActionChoices { get; private set; }
 
+        // ---------------------------------------------------------------- 矩形选择 / 新增单位类型
+
+        /// <summary>「新增单位」的类型下拉选项（0..N 职业，文本「id 名字」）。</summary>
+        public IList<ChoiceItem> UnitTypeChoices { get; private set; }
+
+        /// <summary>「新增单位」要用的单位类型（HUMAN/MAN 职业索引）。</summary>
+        public int NewUnitType
+        {
+            get { return _newUnitType; }
+            set
+            {
+                int v = value < 0 ? 0 : value;
+                if (SetField(ref _newUnitType, v))
+                {
+                    RaisePropertyChanged("NewUnitType");
+                    RaisePropertyChanged("NewUnitTypeText");
+                }
+            }
+        }
+
+        /// <summary>新增单位类型的显示文本。</summary>
+        public string NewUnitTypeText
+        {
+            get
+            {
+                return _newUnitType >= 0 && _newUnitType < NamesData.CharNames.Length
+                    ? _newUnitType + " " + NamesData.CharNames[_newUnitType]
+                    : _newUnitType.ToString();
+            }
+        }
+
+        /// <summary>当前是否有矩形多选（Shift+点击定义的区域）。</summary>
+        public bool HasRectSelection
+        {
+            get
+            {
+                return _rectX0 >= 0 && _rectY0 >= 0 && _rectX1 >= 0 && _rectY1 >= 0
+                    && _data != null && _data.Map != null
+                    && _rectX0 <= _rectX1 && _rectY0 <= _rectY1;
+            }
+        }
+
+        /// <summary>矩形选择起点 X（也是红框所在格）。</summary>
+        public int RectX0 { get { return _rectX0; } }
+
+        /// <summary>矩形选择起点 Y。</summary>
+        public int RectY0 { get { return _rectY0; } }
+
+        /// <summary>矩形选择终点 X。</summary>
+        public int RectX1 { get { return _rectX1; } }
+
+        /// <summary>矩形选择终点 Y。</summary>
+        public int RectY1 { get { return _rectY1; } }
+
+        /// <summary>矩形包含的格子数（无矩形时 0）。</summary>
+        public int RectCellCount
+        {
+            get
+            {
+                return HasRectSelection ? (_rectX1 - _rectX0 + 1) * (_rectY1 - _rectY0 + 1) : 0;
+            }
+        }
+
+        /// <summary>选择状态说明（面板头显示）。</summary>
+        public string SelectionSummary
+        {
+            get
+            {
+                if (HasRectSelection)
+                {
+                    int w = _rectX1 - _rectX0 + 1;
+                    int h = _rectY1 - _rectY0 + 1;
+                    return string.Format("矩形选择 {0}×{1} = {2} 格（新增/删除单位与「设置图块」都作用于该区域）",
+                        w, h, w * h);
+                }
+                return "单击选格；按住 Shift 再点另一格 = 矩形多选";
+            }
+        }
+
+        /// <summary>清空矩形选择（不改变当前格/选中记录）。</summary>
+        public void ClearRectSelection()
+        {
+            _rectX0 = _rectY0 = _rectX1 = _rectY1 = -1;
+            RaisePropertyChanged("HasRectSelection");
+            RaisePropertyChanged("SelectionSummary");
+            RaisePropertyChanged("RectCellCount");
+            RaiseChanged();
+        }
+
+        /// <summary>当前操作目标格集合：矩形选择 → 区域内每格；否则当前格 1 格。</summary>
+        private List<int[]> SelectionCells()
+        {
+            var list = new List<int[]>();
+            if (HasRectSelection)
+            {
+                for (int y = _rectY0; y <= _rectY1; y++)
+                    for (int x = _rectX0; x <= _rectX1; x++)
+                        list.Add(new[] { x, y });
+            }
+            else if (_curGx >= 0 && _curGy >= 0 && _data != null && _data.Map != null
+                     && _curGx < _data.Map.W && _curGy < _data.Map.H)
+            {
+                list.Add(new[] { _curGx, _curGy });
+            }
+            return list;
+        }
+
+        /// <summary>把矩形选择设成 anchor..(gx,gy) 的闭区间（自动归一化方向）。</summary>
+        private void SetRectSelection(int gx, int gy)
+        {
+            if (_anchorGx < 0 || _anchorGy < 0 || _data == null || _data.Map == null) return;
+            if (gx < 0 || gy < 0 || gx >= _data.Map.W || gy >= _data.Map.H) return;
+            _rectX0 = Math.Min(_anchorGx, gx);
+            _rectX1 = Math.Max(_anchorGx, gx);
+            _rectY0 = Math.Min(_anchorGy, gy);
+            _rectY1 = Math.Max(_anchorGy, gy);
+            RaisePropertyChanged("HasRectSelection");
+            RaisePropertyChanged("RectX0");
+            RaisePropertyChanged("RectY0");
+            RaisePropertyChanged("RectX1");
+            RaisePropertyChanged("RectY1");
+            RaisePropertyChanged("RectCellCount");
+            RaisePropertyChanged("SelectionSummary");
+        }
+
         // ---------------------------------------------------------------- 撤销 / 重做
 
         /// <summary>能否撤销。</summary>
@@ -670,14 +817,50 @@ namespace ShuiHuEdit.App.ViewModels
                 gx, gy, tile, layers, z);
         }
 
-        /// <summary>画布左键单击：设当前格；画笔模式下涂格；否则选中该格上的布阵单位。</summary>
+        /// <summary>画布左键单击（无 Shift）：选格/选单位；点到空白格 = 取消选中并把该格设为当前格。</summary>
         public void OnCanvasClick(int gx, int gy)
+        {
+            OnCanvasClick(gx, gy, false);
+        }
+
+        /// <summary>
+        /// 画布左键单击。带 Shift 时：从上次单击的格子到本次格子定义**矩形多选**（新增/删除单位、
+        /// 设置图块等批量操作都作用在该区域；起点画红框、区域内每格画蓝框）。
+        /// </summary>
+        public void OnCanvasClick(int gx, int gy, bool shift)
         {
             if (!HasLevel) return;
             if (_paintTile > 0)
             {
                 PaintCell(gx, gy);
                 return;
+            }
+
+            if (shift && _anchorGx >= 0 && _anchorGy >= 0)
+            {
+                // Shift+点击：定义矩形区域（不改变布阵记录选中，避免红框与区域混淆）
+                SetRectSelection(gx, gy);
+                SetCurrentCell(gx, gy, false);
+                _selectedRow = null;
+                RaisePropertyChanged("SelectedRow");
+                RaisePropertyChanged("HasSelection");
+                RaiseChanged();
+                return;
+            }
+
+            // 普通点击：重置锚点、清掉矩形选择
+            _anchorGx = gx;
+            _anchorGy = gy;
+            if (HasRectSelection)
+            {
+                _rectX0 = _rectY0 = _rectX1 = _rectY1 = -1;
+                RaisePropertyChanged("HasRectSelection");
+                RaisePropertyChanged("RectX0");
+                RaisePropertyChanged("RectY0");
+                RaisePropertyChanged("RectX1");
+                RaisePropertyChanged("RectY1");
+                RaisePropertyChanged("RectCellCount");
+                RaisePropertyChanged("SelectionSummary");
             }
             SetCurrentCell(gx, gy, false);
             ActRowViewModel hit = FindUnitAt(gx, gy);
@@ -688,6 +871,17 @@ namespace ShuiHuEdit.App.ViewModels
                 RaisePropertyChanged("HasSelection");
                 RaiseFocusCell();
             }
+            else
+            {
+                // 点到没有单位的格子：取消布阵选中，并把该格设为「当前格」——
+                // 这样「新增单位」会落在这一格（方便往空地图格上放单位），画布用红框标出该格。
+                _selectedRow = null;
+                RaisePropertyChanged("SelectedRow");
+                RaisePropertyChanged("HasSelection");
+            }
+            // 关键：直接改 _selectedRow 后必须通知页面 → SyncCanvas → 画布红框立即跟上点击；
+            // 否则画布 SelectedUnit 要等下一次事件才更新，表现为「点两次才出现红框」。
+            RaiseChanged();
         }
 
         /// <summary>画笔涂一格（画笔为 0 时什么都不做）。</summary>
@@ -777,16 +971,25 @@ namespace ShuiHuEdit.App.ViewModels
                     tile, maxTile);
                 return false;
             }
-            if (_curGx < 0 || _curGy < 0)
+            // 目标：矩形选择 → 区域内每格；否则当前格（1 格）
+            List<int[]> cells = SelectionCells();
+            if (cells.Count == 0)
             {
-                error = "先用左键在地图上选一个格（或上面的「定位」）";
+                error = "先用左键在地图上选一个格（或上面的「定位」）；Shift+点击可选矩形区域批量设置";
                 return false;
             }
-            if (_data.Map.Tile(_curGx, _curGy) == tile) return true;
 
             PushUndoSnapshot();
-            _data.Map.SetTile(_curGx, _curGy, tile);
-            SetCurrentCell(_curGx, _curGy, false);
+            bool any = false;
+            foreach (int[] cell in cells)
+            {
+                if (_data.Map.Tile(cell[0], cell[1]) == tile) continue;
+                _data.Map.SetTile(cell[0], cell[1], tile);
+                any = true;
+            }
+            if (!any) return true;
+
+            if (_curGx >= 0 && _curGy >= 0) SetCurrentCell(_curGx, _curGy, false);
             RecomputeDirty();
             RaisePropertyChanged("DirtySummary");
             RaisePropertyChanged("ContextStatsText");
@@ -883,33 +1086,83 @@ namespace ShuiHuEdit.App.ViewModels
 
         // ---------------------------------------------------------------- 布阵增删 / 复制粘贴
 
-        /// <summary>新增一条布阵记录（默认落在当前格 / 沿用选中记录的类型与队别）。</summary>
+        /// <summary>
+        /// 新增布阵记录：矩形选择 → 区域内每格各加一条；没有矩形 → 只在当前格加一条。
+        /// 类型取「新增单位」下拉框；队别沿用选中记录（无则 2 敌方）；等级 1。
+        /// </summary>
         public bool AddUnit(out string message)
         {
             message = null;
             if (!HasAct) { message = "本关没有同名 .ACT，布阵只读"; return false; }
-            if (_data.Act.Count >= ShAct.Max) { message = "已到 ACT 记录数上限 255"; return false; }
+            List<int[]> cells = SelectionCells();
+            if (cells.Count == 0) { message = "先在地图上单击选一个格（或 Shift+点击选矩形区域）"; return false; }
+            if (_data.Act.Count + cells.Count > ShAct.Max)
+            {
+                message = "已到 ACT 记录数上限 255（本次要加 " + cells.Count + " 条）";
+                return false;
+            }
 
-            var rec = new byte[ShAct.Rec];
-            int type = _selectedRow != null ? _selectedRow.Type : 3;
+            int type = _newUnitType < 0 ? 0 : _newUnitType;
             int team = _selectedRow != null ? _selectedRow.Team : 2;
-            int gx = _curGx >= 0 ? _curGx : 0;
-            int gy = _curGy >= 0 ? _curGy : 0;
-            ByteUtil.SetU16(rec, ActFields.Type, type & 0xFFFF);
-            rec[ActFields.Team] = (byte)(team & 0xFF);
-            ByteUtil.SetU16(rec, ActFields.X, gx & 0xFFFF);
-            ByteUtil.SetU16(rec, ActFields.Y, gy & 0xFFFF);
-            ByteUtil.SetU16(rec, ActFields.Level, 1);
-
             PushUndoSnapshot();
-            int idx = _selectedRow != null ? _selectedRow.Index + 1 : _data.Act.Count;
-            if (_data.Act.Insert(idx, rec) != 0) { message = "插入记录失败"; return false; }
+            int firstIdx = -1;
+            foreach (int[] cell in cells)
+            {
+                var rec = new byte[ShAct.Rec];
+                ByteUtil.SetU16(rec, ActFields.Type, type & 0xFFFF);
+                rec[ActFields.Team] = (byte)(team & 0xFF);
+                ByteUtil.SetU16(rec, ActFields.X, cell[0] & 0xFFFF);
+                ByteUtil.SetU16(rec, ActFields.Y, cell[1] & 0xFFFF);
+                ByteUtil.SetU16(rec, ActFields.Level, 1);
+
+                int at = _data.Act.Count;
+                if (_data.Act.Insert(at, rec) != 0) { message = "插入记录失败"; return false; }
+                if (firstIdx < 0) firstIdx = at;
+            }
 
             RebuildRows();
-            SelectedRow = idx < _rows.Count ? _rows[idx] : null;
+            SelectedRow = firstIdx >= 0 && firstIdx < _rows.Count ? _rows[firstIdx] : null;
             RecomputeDirty();
             RaiseChanged();
-            message = "已新增 1 条布阵记录（内存暂存，点工具条「写入地图」才落盘）";
+            message = "已新增 " + cells.Count + " 个单位（" + NewUnitTypeText + "，队别 " + team + "）：落在 " +
+                      (cells.Count == 1
+                          ? "(" + cells[0][0] + "," + cells[0][1] + ")"
+                          : "矩形区域 " + RectCellCount + " 格") +
+                      "（内存暂存，点工具条「写入地图」才落盘）";
+            return true;
+        }
+
+        /// <summary>删除：有矩形选择时删除区域内所有布阵记录；否则删除选中的那一条。</summary>
+        public bool DeleteUnitsInSelection(out string message)
+        {
+            message = null;
+            if (!HasAct) { message = "本关没有同名 .ACT，布阵只读"; return false; }
+            if (!HasRectSelection) return DeleteSelectedUnit(out message);
+
+            var idxs = new List<int>();
+            int n = _data.Act.Count;
+            for (int i = 0; i < n; i++)
+            {
+                int x = _data.Act.Get(i, ActFields.X, 2);
+                int y = _data.Act.Get(i, ActFields.Y, 2);
+                if (x >= _rectX0 && x <= _rectX1 && y >= _rectY0 && y <= _rectY1) idxs.Add(i);
+            }
+            if (idxs.Count == 0) { message = "矩形区域内没有布阵记录"; return false; }
+            if (n - idxs.Count < 1)
+            {
+                message = "Core 不允许把 ACT 清空（矩形区域内包含全部 " + n + " 条记录）";
+                return false;
+            }
+
+            PushUndoSnapshot();
+            for (int k = idxs.Count - 1; k >= 0; k--) _data.Act.Delete(idxs[k]);
+            _selectedRow = null;
+            RaisePropertyChanged("SelectedRow");
+            RaisePropertyChanged("HasSelection");
+            RebuildRows();
+            RecomputeDirty();
+            RaiseChanged();
+            message = "已删除矩形区域内的 " + idxs.Count + " 条布阵记录（内存暂存）";
             return true;
         }
 
@@ -949,22 +1202,43 @@ namespace ShuiHuEdit.App.ViewModels
         /// <summary>能否粘贴（有内存剪贴板 + 有 ACT）。</summary>
         public bool PasteEnabled { get { return _copiedRecord != null && HasAct; } }
 
-        /// <summary>把内存剪贴板里的记录插到选中记录之后（无选中则追加到末尾）。</summary>
+        /// <summary>
+        /// 粘贴：矩形选择 → 区域内每格粘贴一条（坐标改写到该格）；否则粘贴到当前格。
+        /// </summary>
         public bool PasteUnit(out string message)
         {
             message = null;
             if (!HasAct) { message = "本关没有同名 .ACT，布阵只读"; return false; }
             if (_copiedRecord == null) { message = "剪贴板为空（先「复制单位」）"; return false; }
-            if (_data.Act.Count >= ShAct.Max) { message = "已到 ACT 记录数上限 255"; return false; }
+            List<int[]> cells = SelectionCells();
+            if (cells.Count == 0) { message = "先在地图上选一个格（或 Shift+点击选矩形区域）"; return false; }
+            if (_data.Act.Count + cells.Count > ShAct.Max)
+            {
+                message = "已到 ACT 记录数上限 255（本次要贴 " + cells.Count + " 条）";
+                return false;
+            }
 
+            // 粘贴到目标格（而不是沿用源记录的原坐标）——否则新单位会出现在源单位原来的位置
             PushUndoSnapshot();
-            int idx = _selectedRow != null ? _selectedRow.Index + 1 : _data.Act.Count;
-            if (_data.Act.Insert(idx, _copiedRecord) != 0) { message = "粘贴失败"; return false; }
+            int firstIdx = -1;
+            foreach (int[] cell in cells)
+            {
+                var rec = (byte[])_copiedRecord.Clone();
+                ByteUtil.SetU16(rec, ActFields.X, cell[0] & 0xFFFF);
+                ByteUtil.SetU16(rec, ActFields.Y, cell[1] & 0xFFFF);
+                int at = _data.Act.Count;
+                if (_data.Act.Insert(at, rec) != 0) { message = "粘贴失败"; return false; }
+                if (firstIdx < 0) firstIdx = at;
+            }
             RebuildRows();
-            SelectedRow = idx < _rows.Count ? _rows[idx] : null;
+            SelectedRow = firstIdx >= 0 && firstIdx < _rows.Count ? _rows[firstIdx] : null;
             RecomputeDirty();
             RaiseChanged();
-            message = "已在第 " + (idx + 1) + " 条处粘贴 1 条记录（内存暂存）";
+            message = "已粘贴 " + cells.Count + " 条记录到 " +
+                      (cells.Count == 1
+                          ? "(" + cells[0][0] + "," + cells[0][1] + ")"
+                          : "矩形区域 " + RectCellCount + " 格") +
+                      "（内存暂存）";
             return true;
         }
 
@@ -1249,6 +1523,26 @@ namespace ShuiHuEdit.App.ViewModels
         public string ActBackupPattern
         {
             get { return (_data != null ? _data.MapName : _loadedMapName ?? string.Empty) + ".ACT_*.bak"; }
+        }
+
+        /// <summary>本关全部备份的通配（MAP 与 ACT 备份一起列出：&lt;名&gt;.*.bak）。</summary>
+        public string BackupPatternAll
+        {
+            get { return (_data != null ? _data.MapName : _loadedMapName ?? string.Empty) + ".*.bak"; }
+        }
+
+        /// <summary>按备份文件名自动分派：<c>*.MAP_*.bak</c> → 恢复地图；<c>*.ACT_*.bak</c> → 恢复布阵。</summary>
+        public bool RestoreFromBackup(string backupPath, out string message)
+        {
+            message = null;
+            if (string.IsNullOrEmpty(backupPath)) { message = "没有选择备份"; return false; }
+            string name = Path.GetFileName(backupPath);
+            if (name.IndexOf(".ACT_", StringComparison.OrdinalIgnoreCase) >= 0)
+                return RestoreActFromBackup(backupPath, out message);
+            if (name.IndexOf(".MAP_", StringComparison.OrdinalIgnoreCase) >= 0)
+                return RestoreMapFromBackup(backupPath, out message);
+            message = "不是本关的 MAP/ACT 备份：" + name;
+            return false;
         }
 
         /// <summary>用一个 MAP 备份文件覆盖当前 MAP（覆盖前自动备份当前文件），成功后重载关卡。</summary>

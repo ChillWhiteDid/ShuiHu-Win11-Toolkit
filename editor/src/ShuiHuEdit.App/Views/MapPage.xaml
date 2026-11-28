@@ -137,19 +137,23 @@
         <!-- ================= 状态条：MAP / ACT / 脏标记 / 资源提示 ================= -->
         <Border Grid.Row="0" Background="{StaticResource Brush.Panel}" BorderBrush="{StaticResource Brush.Border}"
                 BorderThickness="1" CornerRadius="4" Padding="10,6">
-            <DockPanel LastChildFill="True">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding ResourceWarning}"
-                           Foreground="{StaticResource Brush.Warn}" FontSize="11"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="520"
-                           ToolTip="{Binding ResourceWarning}" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding MapStatus}" FontWeight="SemiBold" FontSize="12" />
-                    <TextBlock Text="    " />
-                    <TextBlock Text="{Binding ActStatus}" Style="{StaticResource Text.Dim}" FontSize="12" />
-                    <TextBlock Text="    " />
-                    <TextBlock Text="{Binding DirtySummary}" Foreground="{StaticResource Brush.Warn}" FontSize="12" />
-                </StackPanel>
-            </DockPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding MapStatus}" FontWeight="SemiBold" FontSize="12"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding MapStatus}" />
+                <TextBlock Grid.Column="1" Text="{Binding ActStatus}" Style="{StaticResource Text.Dim}" FontSize="12"
+                           VerticalAlignment="Center" Margin="18,0,0,0" />
+                <TextBlock Grid.Column="2" Text="{Binding DirtySummary}" Foreground="{StaticResource Brush.Warn}"
+                           FontSize="12" VerticalAlignment="Center" Margin="18,0,0,0" />
+                <TextBlock Grid.Column="3" Text="{Binding ResourceWarning}" Foreground="{StaticResource Brush.Warn}"
+                           FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420"
+                           Margin="18,0,0,0" ToolTip="{Binding ResourceWarning}" />
+            </Grid>
         </Border>
 
         <!-- ================= 工具条：撤销/重做 · 缩放 · 网格 · 面板开关 · 定位/设置图块 ================= -->
@@ -178,7 +182,6 @@
                               IsChecked="True" Checked="BoardToggle_Checked" Unchecked="BoardToggle_Unchecked"
                               ToolTip="收起/展开下方布阵记录表" />
 
-                <TextBlock Text="定位" Style="{StaticResource Text.FieldLabel}" Margin="0,0,4,0" />
                 <TextBlock Text="X" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                 <TextBox x:Name="LocateXBox" Width="46" Height="28" Margin="0,0,6,0" ToolTip="格 X（0..地图宽-1）" />
                 <TextBlock Text="Y" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
@@ -204,7 +207,8 @@
             <Border Grid.Column="0" Background="#FF0B0D10" BorderBrush="{StaticResource Brush.Border}"
                     BorderThickness="1" CornerRadius="4" ClipToBounds="True">
                 <Grid>
-                    <controls:MapCanvas x:Name="Canvas" MouseLeftButtonUp="Canvas_MouseLeftButtonUp" />
+                    <controls:MapCanvas x:Name="Canvas" MouseLeftButtonUp="Canvas_MouseLeftButtonUp"
+                                  ToolTip="左键单击：选中该格单位（红框标记录格）；空白格 = 取消选中并把该格设为当前格（红框标出，新增单位会落这里）。拖动 = 平移，滚轮 = 缩放。" />
 
                     <!-- 空状态引导 -->
                     <Border Visibility="{Binding EmptyVisibility}" Background="{StaticResource Brush.Panel}"
@@ -239,7 +243,7 @@
             </Border>
 
             <!-- ================= 图块板（P6，F7 开关） ================= -->
-            <Border Grid.Column="1" Width="300" Margin="6,0,0,0" Background="{StaticResource Brush.Panel}"
+            <Border Grid.Column="1" Width="322" Margin="6,0,0,0" Background="{StaticResource Brush.Panel}"
                     BorderBrush="{StaticResource Brush.Border}" BorderThickness="1" CornerRadius="4"
                     Padding="8" Visibility="{Binding PaletteVisibility}">
                 <Grid>
@@ -315,11 +319,11 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="上一页" Width="56" Height="26" Click="PalettePrev_Click" />
+                        <Button Grid.Column="0" Content="上一页" Width="68" Height="26" Padding="2,0" Click="PalettePrev_Click" />
                         <TextBlock Grid.Column="1" Text="{Binding PaletteInfo}" FontSize="10"
                                    Foreground="{StaticResource Brush.TextDim}" TextWrapping="Wrap"
                                    VerticalAlignment="Center" Margin="6,0" />
-                        <Button Grid.Column="2" Content="下一页" Width="56" Height="26" Click="PaletteNext_Click" />
+                        <Button Grid.Column="2" Content="下一页" Width="68" Height="26" Padding="2,0" Click="PaletteNext_Click" />
                     </Grid>
                 </Grid>
             </Border>
@@ -339,70 +343,94 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- 面板头 -->
-                <DockPanel Grid.Row="0" LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding ActStatus}" FontWeight="SemiBold"
-                               VerticalAlignment="Center" />
-                    <TextBlock DockPanel.Dock="Left" Text="      " />
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding DirtySummary}" VerticalAlignment="Center"
-                               Foreground="{StaticResource Brush.Warn}" FontSize="11" />
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="AddBtn" Content="新增单位" Width="86" Height="28" Margin="4,0,0,0" Click="Add_Click"
-                                ToolTip="在当前格追加一条布阵记录（默认等级 1；沿用选中记录的类型/队别）" />
-                        <Button x:Name="DeleteBtn" Content="删除单位" Width="86" Height="28" Margin="4,0,0,0" Click="Delete_Click" />
-                        <Button x:Name="CopyBtn" Content="复制单位" Width="86" Height="28" Margin="4,0,0,0" Click="Copy_Click" />
-                        <Button x:Name="PasteBtn" Content="粘贴单位" Width="86" Height="28" Margin="4,0,0,0" Click="Paste_Click" />
+                <!-- 面板头：左=状态/提示（* 列 + 省略号，窗口变窄也不会压到右侧按钮），右=按钮组 -->
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding ActStatus}" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding DirtySummary}" VerticalAlignment="Center"
+                               Foreground="{StaticResource Brush.Warn}" FontSize="11" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding SelectionSummary}" VerticalAlignment="Center"
+                               Foreground="{StaticResource Brush.TextDim}" FontSize="11" Margin="0,0,12,0"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="单击地图格 = 单选；先单击一格，再按住 Shift 点击另一格 = 矩形多选（批量新增/删除单位、批量设图块）" />
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <!-- 新增单位：类型下拉 + 按钮成组，与右侧“对已有单位操作”的按钮区分开 -->
+                        <Border Background="{StaticResource Brush.PanelAlt}" BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="1" CornerRadius="4" Padding="5,2" Margin="0,0,10,0"
+                                ToolTip="先选要新增的单位类型，再点「新增单位」；有矩形选择时区域内每格各加一个">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="新增" Style="{StaticResource Text.FieldLabel}" Margin="0,0,4,0" />
+                                <ComboBox x:Name="UnitTypeCombo" Width="150" Height="24"
+                                          ItemsSource="{Binding UnitTypeChoices}"
+                                          SelectedValuePath="Id" DisplayMemberPath="Text"
+                                          SelectedValue="{Binding NewUnitType, Mode=TwoWay}"
+                                          ToolTip="要新增的单位类型（HUMAN/MAN 职业索引）" />
+                                <Button x:Name="AddBtn" Content="新增单位" Width="80" Height="24" Margin="6,0,0,0"
+                                        Click="Add_Click" />
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="DeleteBtn" Content="删除单位" Width="86" Height="28" Margin="2,0,0,0" Click="Delete_Click"
+                                ToolTip="删除选中记录；有矩形选择时删除区域内所有布阵记录" />
+                        <Button x:Name="CopyBtn" Content="复制单位" Width="86" Height="28" Margin="2,0,0,0" Click="Copy_Click" />
+                        <Button x:Name="PasteBtn" Content="粘贴单位" Width="86" Height="28" Margin="2,0,0,0" Click="Paste_Click"
+                                ToolTip="粘贴到当前格；有矩形选择时区域内每格各贴一个（坐标随目标格改写）" />
                     </StackPanel>
-                </DockPanel>
+                </Grid>
 
                 <!-- 字段行（绑定选中记录；未选中时整行置灰） -->
-                <WrapPanel x:Name="FieldsPanel" Grid.Row="1" Margin="0,2,0,4" IsEnabled="{Binding HasSelection}">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                <WrapPanel x:Name="FieldsPanel" Grid.Row="1" Margin="0,6,0,8" IsEnabled="{Binding HasSelection}">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="类型" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                         <TextBox Width="48" Height="26" ToolTip="类型 id（= HUMAN.HUM 职业索引 / MAN 形象类，0..65535）"
                                  Text="{Binding SelectedRow.Type, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
-                        <TextBlock Text="{Binding SelectedRow.TypeText}" Width="96" Margin="5,0,0,0"
+                        <TextBlock Text="{Binding SelectedRow.TypeText}" Width="110" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"
                                    Foreground="{StaticResource Brush.TextDim}" VerticalAlignment="Center" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="队别" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
-                        <ComboBox Width="94" Height="26" ItemsSource="{Binding TeamChoices}" SelectedValuePath="Id"
+                        <ComboBox Width="104" Height="26" ItemsSource="{Binding TeamChoices}" SelectedValuePath="Id"
                                   DisplayMemberPath="Text" SelectedValue="{Binding SelectedRow.Team, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="X" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                         <TextBox Width="46" Height="26" Text="{Binding SelectedRow.X, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="Y" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                         <TextBox Width="46" Height="26" Text="{Binding SelectedRow.Y, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="等级" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                         <TextBox Width="46" Height="26" Text="{Binding SelectedRow.Level, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="动作" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
-                        <ComboBox Width="150" Height="26" ItemsSource="{Binding ActionChoices}" SelectedValuePath="Id"
+                        <ComboBox Width="170" Height="26" ItemsSource="{Binding ActionChoices}" SelectedValuePath="Id"
                                   DisplayMemberPath="Text" SelectedValue="{Binding SelectedRow.Action, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="标志" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                         <TextBox Width="40" Height="26" Text="{Binding SelectedRow.Flag, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="朝向" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                         <ComboBox Width="80" Height="26" ItemsSource="{Binding FacingChoices}" SelectedValuePath="Id"
                                   DisplayMemberPath="Text" SelectedValue="{Binding SelectedRow.Facing, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="单位号" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                         <TextBox Width="52" Height="26" ToolTip="记录 +2（PAB 脚本 0x0C 的 ≥1000 编号用）"
                                  Text="{Binding SelectedRow.UnitNo, UpdateSourceTrigger=PropertyChanged, ValidatesOnDataErrors=True}" />
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,10,2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
                         <TextBlock Text="物品槽" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
-                        <TextBlock Text="{Binding SelectedRow.SlotsText}" Width="180" VerticalAlignment="Center"
+                        <TextBlock Text="{Binding SelectedRow.SlotsText}" Width="210" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    Foreground="{StaticResource Brush.TextDim}" ToolTip="7 个物品/装备槽（1 基道具 id，0=空）" />
                     </StackPanel>
                 </WrapPanel>

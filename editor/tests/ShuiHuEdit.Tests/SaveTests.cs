@@ -149,14 +149,17 @@ namespace ShuiHuEdit.Tests
             t.EqStr("敌方", ShSave.TeamLabel(2), "队别 2=敌方");
             t.EqStr("?", ShSave.TeamLabel(9), "未知队别 ?");
 
-            t.EqInt(40, NamesData.CharNameCount, "角色名表 40 条");
+            t.EqInt(72, NamesData.CharNameCount, "角色名表 72 条（EXE PTR_DAT_00443A5C 全表）");
             t.EqInt(256, NamesData.SkillNameCount, "技能名表 256 条");
-            t.EqInt(40, NamesData.CharNames.Length, "角色名数组长度 40");
+            t.EqInt(72, NamesData.CharNames.Length, "角色名数组长度 72");
             t.EqInt(256, NamesData.SkillNames.Length, "技能名数组长度 256");
             t.EqStr("武龍", NamesData.CharName(0), "角色名 0=武龍");
             t.EqStr("王進", NamesData.CharName(1), "角色名 1=王進");
             t.EqStr("劉唐", NamesData.CharName(17), "角色名 17=劉唐");
-            t.EqStr("?", NamesData.CharName(40), "角色名越界 ?");
+            t.EqStr("教頭", NamesData.CharName(39), "角色名 39=教頭");
+            t.EqStr("李吉", NamesData.CharName(49), "角色名 49=李吉（≥40 也按 EXE 表解析）");
+            t.EqStr("洪教頭", NamesData.CharName(71), "角色名 71=洪教頭（表尾）");
+            t.EqStr("?", NamesData.CharName(72), "角色名越界 ?");
             t.EqStr("一鳴驚人", NamesData.SkillName(0), "技能名 0");
             t.EqStr("普通攻擊", NamesData.SkillName(221), "技能名 221=普通攻擊");
             t.EqStr("?", NamesData.SkillName(256), "技能名越界 ?");

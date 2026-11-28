@@ -67,14 +67,13 @@ namespace ShuiHuEdit.App.ViewModels.Map
             set { SetInt("Type", "类型", ActFields.Type, 2, value, 0, 65535); }
         }
 
-        /// <summary>类型名称（0..39 有角色名，≥40 显示「职业 N」）。</summary>
+        /// <summary>类型名称（0..71 都有角色名；&gt;71 显示「特殊 N」）。</summary>
         public string TypeText
         {
             get
             {
                 int t = Type;
-                string n = t < NamesData.CharNameCount ? NamesData.CharName(t) : (t <= 71 ? "职业" + t : "特殊" + t);
-                return t + " " + n;
+                string n = t < NamesData.CharNameCount ? NamesData.CharName(t) : (t <= 71 ? "职业" + t : "特殊" + t);                return t + " " + n;
             }
         }
 

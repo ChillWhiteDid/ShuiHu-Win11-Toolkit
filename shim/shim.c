@@ -38,7 +38,7 @@
 #define SHIM_EXPORT __declspec(dllexport)
 
 /* 版本号：与 git tag / Release 标题保持一致（发版时改这里，见 doc\发布流程.md） */
-#define SHIM_VERSION "2.0"
+#define SHIM_VERSION "2.1"
 
 static const GUID kCLSID_DirectDraw = { 0xD7B70EE0, 0x4340, 0x11CF, { 0xB0, 0x63, 0x00, 0x20, 0xAF, 0xC2, 0xCD, 0x35 } };
 static const GUID kIID_IDirectDraw  = { 0x6C14DB80, 0xA733, 0x11CE, { 0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60 } };
@@ -1044,6 +1044,35 @@ static LONGLONG g_bgm_read_pos = 0, g_bgm_read_end = 0;
 
 static char  g_bgm_mp3_alias[32];
 static int   g_bgm_mp3_playing = 0;
+static volatile LONG g_bgm_mp3_nfy_stop = 0;
+static HANDLE g_bgm_mp3_nfy_thread = NULL;
+
+/* MP3 路线没有 CD 线程收尾，需要单独轮询 status position，在自然播完时按 MCI_NOTIFY 约定通知游戏，
+   否则游戏会一直等「BGM 播完」的回调（跳关后表现为卡住/停在同一状态）。 */
+static DWORD WINAPI bgm_mp3_notify_thread(LPVOID pv)
+{
+    char ret[128];
+    (void)pv;
+    for (;;) {
+        if (InterlockedCompareExchange(&g_bgm_mp3_nfy_stop, 0, 0)) break;
+        Sleep(150);
+        if (!g_bgm_mp3_playing) break;
+        ret[0] = 0;
+        if (!g_real_mciSendStringA || g_real_mciSendStringA("status bgmmp3 position", ret, sizeof(ret), NULL) != 0) break;
+        {
+            DWORD pos = (DWORD)atol(ret);
+            if (g_bgm_len_ms && pos + 250 >= g_bgm_len_ms) {
+                if (g_bgm_want_notify && g_bgm_cb)
+                {
+                    shim_log("bgm: MP3 播完 -> MCI_NOTIFY 给游戏 (pos=%lu len=%lu)", (unsigned long)pos, (unsigned long)g_bgm_len_ms);
+                    PostMessageA(g_bgm_cb, MM_MCI_NOTIFY, 1 /*MCI_NOTIFY_SUCCESSFUL*/, (LPARAM)BGM_DEVICE_ID);
+                }
+                break;
+            }
+        }
+    }
+    return 0;
+}
 
 static void bgm_stop(void);
 
@@ -1119,14 +1148,29 @@ static void bgm_init(void)
     /* ① cd 镜像：Music\*.cue + 对应 bin */
     _snprintf(pat, sizeof(pat), "%s\\*.cue", g_bgm_music);
     hf = FindFirstFileA(pat, &fd);
-    if (hf != INVALID_HANDLE_VALUE) {
+    if (hf == INVALID_HANDLE_VALUE)
+    {
+        shim_log("bgm: 没找到 CD cue（%s，GetLastError=%lu）", pat, (unsigned long)GetLastError());
+    }
+    else
+    {
         char cue[MAX_PATH];
         _snprintf(cue, sizeof(cue), "%s\\%s", g_bgm_music, fd.cFileName);
         cue[sizeof(cue) - 1] = 0;
         g_bgm_bin_sectors = 0;
-        if (bgm_read_cue(cue)) {
+        if (!bgm_read_cue(cue))
+        {
+            shim_log("bgm: cue 解析失败 '%s'（继续尝试 MP3）", cue);
+        }
+        else
+        {
             HANDLE hb = CreateFileA(g_bgm_bin, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-            if (hb != INVALID_HANDLE_VALUE) {
+            if (hb == INVALID_HANDLE_VALUE)
+            {
+                shim_log("bgm: 打不开 CD bin '%s'（GetLastError=%lu，继续尝试 MP3）", g_bgm_bin, (unsigned long)GetLastError());
+            }
+            else
+            {
                 LARGE_INTEGER li; li.QuadPart = 0;
                 LONGLONG total = 0;
                 if (GetFileSizeEx(hb, &li)) total = li.QuadPart;
@@ -1138,8 +1182,10 @@ static void bgm_init(void)
                         if (g_bgm_trk[i].audio && g_bgm_trk[i].start != 0xFFFFFFFFu && !g_bgm_trk[i].end)
                             g_bgm_trk[i].end = (DWORD)g_bgm_bin_sectors; }
                     g_bgm_source = 1;
-                    shim_log("bgm: source=CD bin='%s' (%d 扇区, %d 轨)", g_bgm_bin, g_bgm_bin_sectors, g_bgm_ntrk);
+                    shim_log("bgm: source=CD bin='%s' (%d 扇区, %d 轨, 末轨 end=%lu)", g_bgm_bin, g_bgm_bin_sectors, g_bgm_ntrk,
+                             (unsigned long)(g_bgm_ntrk > 0 ? g_bgm_trk[g_bgm_ntrk - 1].end : 0));
                 }
+                else shim_log("bgm: CD bin 尺寸为 0 '%s'", g_bgm_bin);
             }
         }
         FindClose(hf);
@@ -1209,13 +1255,33 @@ static DWORD WINAPI bgm_wave_thread(LPVOID pv)
 
 static void bgm_stop(void)
 {
+    /* 先关通知：停机/切歌过程中绝不能给游戏发 MCI_NOTIFY_SUCCESSFUL，
+       否则游戏会误以为当前 BGM 播完 → 立刻重播/切歌（表现为「播几秒就从头开始」）。 */
+    g_bgm_want_notify = 0;
+    g_bgm_cb = NULL;
     InterlockedExchange(&g_bgm_stop, 1);
-    if (g_bgm_thread) { WaitForSingleObject(g_bgm_thread, 2000); CloseHandle(g_bgm_thread); g_bgm_thread = NULL; }
+    /* 先 waveOutReset 把「等缓冲播完」的线程立刻放出来，再做 Wait；
+       否则旧代码先 Wait 2 s，切关时每次换 BGM 都会卡住游戏主线程。 */
+    if (g_bgm_wo) waveOutReset(g_bgm_wo);
+    if (g_bgm_thread)
+    {
+        DWORD wr = WaitForSingleObject(g_bgm_thread, 1500);
+        if (wr != WAIT_OBJECT_0) shim_log("bgm: 播放线程 1.5s 内未退出（继续清理）");
+        CloseHandle(g_bgm_thread);
+        g_bgm_thread = NULL;
+    }
     if (g_bgm_wo) {
         int i;
         waveOutReset(g_bgm_wo);
         for (i = 0; i < BGM_NBUF; i++) if (g_bgm_hdr[i].dwBufferLength) { waveOutUnprepareHeader(g_bgm_wo, &g_bgm_hdr[i], sizeof(WAVEHDR)); g_bgm_hdr[i].dwBufferLength = 0; }
         waveOutClose(g_bgm_wo); g_bgm_wo = NULL;
+    }
+    if (g_bgm_mp3_nfy_thread) {
+        InterlockedExchange(&g_bgm_mp3_nfy_stop, 1);
+        WaitForSingleObject(g_bgm_mp3_nfy_thread, 500);
+        CloseHandle(g_bgm_mp3_nfy_thread);
+        g_bgm_mp3_nfy_thread = NULL;
+        InterlockedExchange(&g_bgm_mp3_nfy_stop, 0);
     }
     if (g_bgm_mp3_playing && g_real_mciSendStringA) { g_real_mciSendStringA("stop bgmmp3", NULL, 0, NULL); g_real_mciSendStringA("close bgmmp3", NULL, 0, NULL); }
     g_bgm_mp3_playing = 0;
@@ -1335,7 +1401,14 @@ static void bgm_play_mp3(int track)
     g_bgm_mp3_playing = 1; g_bgm_playing = 1; g_bgm_paused = 0;
     g_bgm_cur_track = track; g_bgm_pos_ms = 0; g_bgm_play_tick = GetTickCount();
     InterlockedExchange(&g_bgm_stop, 0);
-    shim_log("bgm: MP3 播放 轨%d (%lu ms) '%s'", track, (unsigned long)g_bgm_len_ms, path);
+    /* 若游戏这次 PLAY 带 MCI_NOTIFY，起一个轮询线程在自然播完时回回调（与 CD 路线行为一致） */
+    if (g_bgm_want_notify && g_bgm_cb && !g_bgm_mp3_nfy_thread) {
+        DWORD ntid;
+        InterlockedExchange(&g_bgm_mp3_nfy_stop, 0);
+        g_bgm_mp3_nfy_thread = CreateThread(NULL, 0, bgm_mp3_notify_thread, NULL, 0, &ntid);
+    }
+    shim_log("bgm: MP3 播放 轨%d (%lu ms) notify=%d '%s'", track, (unsigned long)g_bgm_len_ms,
+             g_bgm_want_notify ? 1 : 0, path);
 }
 
 static void bgm_play(int track, DWORD from_off_sectors, DWORD to_flags, HWND cb, int notify)
@@ -1387,6 +1460,8 @@ static int bgm_mci(UINT id, UINT msg, DWORD_PTR p1, DWORD_PTR p2, UINT *rc_out)
             if (p1 & 0x8 /* MCI_TO */) to = (DWORD)pp->dwTo;
         }
         notify = (p1 & 0x1) != 0;   /* MCI_NOTIFY */
+        shim_log("bgm: MCI_PLAY track=%d off=%lu to=0x%08lX notify=%d flags=0x%08lX source=%d",
+                 track, (unsigned long)off, (unsigned long)to, notify ? 1 : 0, (unsigned long)p1, g_bgm_source);
         if (g_bgm_source) { bgm_play(track, off, to, cb, notify); *rc_out = 0; }
         else { *rc_out = 262; shim_log("bgm: 无音源 → MCIERR_HARDWARE(262)，静音"); }
         return 1;

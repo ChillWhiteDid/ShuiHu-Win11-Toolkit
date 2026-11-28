@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
@@ -29,6 +29,7 @@ namespace ShuiHuEdit.App.Views
         private Window _hookedWindow;
         private bool _syncingUi;
         private bool _boardCollapsed;
+        private int _lastScrolledRowIndex = -1;
 
         /// <summary>构造：建 VM、绑定事件（Ctx 由壳稍后 Attach）。</summary>
         public MapPage()
@@ -188,40 +189,61 @@ namespace ShuiHuEdit.App.Views
 
             Window owner = Window.GetWindow(this);
             string mapDir = _vm.BackupDirectory;
+            string pattern = _vm.BackupPatternAll;
 
-            string mapBak = Dlg.PickBackup(owner, mapDir, _vm.MapBackupPattern,
-                "恢复地图 MAP 备份（" + _vm.MapBackupPattern + "）", DescribeMapBackup);
-            if (mapBak == null) return false;
+            // MAP 与 ACT 备份一起列出（以前只列 MAP：只写过布阵时这里会显示 0 个备份，误以为「读不到文件」）
+            int count = 0;
+            try
+            {
+                if (Directory.Exists(mapDir))
+                {
+                    foreach (string f in Directory.GetFiles(mapDir, pattern)) { count++; }
+                }
+            }
+            catch (Exception) { count = 0; }
+            if (count == 0)
+            {
+                Notify("没有找到本关的备份：" + Path.Combine(mapDir, pattern) +
+                       "\n（写入地图时会自动在 Map 目录生成 <原名>_<时间戳>.bak）");
+                return false;
+            }
+
+            string bak = Dlg.PickBackup(owner, mapDir, pattern,
+                "恢复备份（MAP / ACT，共 " + count + " 个）", DescribeBackup);
+            if (bak == null) return false;
 
             string message;
-            if (!_vm.RestoreMapFromBackup(mapBak, out message))
+            if (!_vm.RestoreFromBackup(bak, out message))
             {
-                ShowError("恢复地图", message);
+                ShowError("恢复", message);
                 SyncAll();
                 return false;
             }
             SetLastOperation(message);
             Notify(message);
-
-            if (_vm.HasAct && MessageBox.Show(
-                    "MAP 已恢复。\n是否继续选择 ACT 备份来恢复布阵？",
-                    "恢复布阵 ACT", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-            {
-                string actBak = Dlg.PickBackup(owner, mapDir, _vm.ActBackupPattern,
-                    "恢复布阵 ACT 备份（" + _vm.ActBackupPattern + "）", DescribeActBackup);
-                if (actBak != null)
-                {
-                    if (!_vm.RestoreActFromBackup(actBak, out message)) ShowError("恢复布阵", message);
-                    else
-                    {
-                        SetLastOperation(message);
-                        Notify(message);
-                    }
-                }
-            }
-
             SyncAll();
             return true;
+        }
+
+        /// <summary>恢复备份对话框的预览文本：按文件名区分 MAP / ACT 并给出大小/时间/恢复说明。</summary>
+        private static string DescribeBackup(string path)
+        {
+            try
+            {
+                string name = Path.GetFileName(path);
+                bool isAct = name.IndexOf(".ACT_", StringComparison.OrdinalIgnoreCase) >= 0;
+                var fi = new FileInfo(path);
+                string detail = isAct ? DescribeActBackup(path) : DescribeMapBackup(path);
+                return string.Format("{0}\n类型：{1}\n大小：{2:N0} 字节    修改时间：{3:yyyy-MM-dd HH:mm:ss}\n{4}\n恢复后会自动把当前文件再备份一份。",
+                    path,
+                    isAct ? "ACT（布阵数据）" : "MAP（地图格数据）",
+                    fi.Length, fi.LastWriteTime,
+                    detail);
+            }
+            catch (Exception ex)
+            {
+                return "预览失败：" + ex.Message;
+            }
         }
 
         private static string DescribeMapBackup(string path)
@@ -274,7 +296,7 @@ namespace ShuiHuEdit.App.Views
 
         private void Canvas_CellClicked(object sender, MapCellEventArgs e)
         {
-            _vm.OnCanvasClick(e.Gx, e.Gy);
+            _vm.OnCanvasClick(e.Gx, e.Gy, e.Shift);
         }
 
         private void Canvas_HoverCellChanged(object sender, MapCellEventArgs e)
@@ -350,8 +372,10 @@ namespace ShuiHuEdit.App.Views
                 Notify("设置图块失败：" + error);
                 return;
             }
-            Notify(string.Format("格 ({0},{1}) 地面 tileId → {2}（内存暂存）",
-                _vm.CurrentGx, _vm.CurrentGy, _vm.CurrentTileId));
+            Notify(_vm.HasRectSelection
+                ? string.Format("矩形区域 {0} 格的地面 tileId → {1}（内存暂存）", _vm.RectCellCount, TileInputBox.Text.Trim())
+                : string.Format("格 ({0},{1}) 地面 tileId → {2}（内存暂存）",
+                    _vm.CurrentGx, _vm.CurrentGy, _vm.CurrentTileId));
         }
 
         // ---------------------------------------------------------------- 布阵按钮
@@ -365,18 +389,25 @@ namespace ShuiHuEdit.App.Views
 
         private void Delete_Click(object sender, RoutedEventArgs e)
         {
-            if (_vm.SelectedRow == null)
+            string question;
+            if (_vm.HasRectSelection)
             {
-                Notify("先在表格里选中一条布阵记录");
+                question = "删除矩形区域（" + _vm.RectCellCount + " 格）里的所有布阵记录？\n（只在内存生效，点工具条「写入地图」才落盘）";
+            }
+            else if (_vm.SelectedRow != null)
+            {
+                question = "删除布阵记录 " + (_vm.SelectedRow.Index + 1) + "？\n（只在内存生效，点工具条「写入地图」才落盘）";
+            }
+            else
+            {
+                Notify("先在表格里选中一条布阵记录，或在画布上 Shift+点击选一个矩形区域");
                 return;
             }
-            MessageBoxResult r = MessageBox.Show(
-                "删除布阵记录 " + (_vm.SelectedRow.Index + 1) + "？\n（只在内存生效，点工具条「写入地图」才落盘）",
-                "删除单位", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            MessageBoxResult r = MessageBox.Show(question, "删除单位", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (r != MessageBoxResult.Yes) return;
 
             string message;
-            if (!_vm.DeleteSelectedUnit(out message)) Notify(message);
+            if (!_vm.DeleteUnitsInSelection(out message)) Notify(message);
             else SetLastOperation(message);
         }
 
@@ -428,6 +459,24 @@ namespace ShuiHuEdit.App.Views
                 UpdateButtonStates();
                 UpdateHud();
                 if (Ctx != null) SetContextStatus(_vm.ContextStatsText);
+
+                // 从画布点选单位时，列表要跟着选中并滚动到该行（否则记录在列表下方时看起来「没选中」）
+                if (ActGrid != null)
+                {
+                    if (_vm.SelectedRow != null)
+                    {
+                        if (_vm.SelectedRow.Index != _lastScrolledRowIndex)
+                        {
+                            _lastScrolledRowIndex = _vm.SelectedRow.Index;
+                            ActGrid.SelectedItem = _vm.SelectedRow;
+                            ActGrid.ScrollIntoView(_vm.SelectedRow);
+                        }
+                    }
+                    else
+                    {
+                        _lastScrolledRowIndex = -1;
+                    }
+                }
             }
             finally
             {
@@ -444,6 +493,12 @@ namespace ShuiHuEdit.App.Views
             Canvas.CurrentY = _vm.CurrentGy;
             Canvas.SelectedUnit = _vm.SelectedRow != null ? _vm.SelectedRow.Index : -1;
             Canvas.PaintTile = _vm.PaintTile;
+            Canvas.RectX0 = _vm.HasRectSelection ? _vm.RectX0 : -1;
+            Canvas.RectY0 = _vm.HasRectSelection ? _vm.RectY0 : -1;
+            Canvas.RectX1 = _vm.HasRectSelection ? _vm.RectX1 : -1;
+            Canvas.RectY1 = _vm.HasRectSelection ? _vm.RectY1 : -1;
+            // 数据可能被就地改过（画笔/撤销/重做/重载都不改 DP 值），让画布强制重新合成
+            Canvas.Refresh();
         }
 
         private void SyncZoomCombo()
@@ -470,7 +525,7 @@ namespace ShuiHuEdit.App.Views
             UndoBtn.IsEnabled = _vm.CanUndo;
             RedoBtn.IsEnabled = _vm.CanRedo;
             AddBtn.IsEnabled = _vm.HasAct;
-            DeleteBtn.IsEnabled = _vm.HasAct && _vm.HasSelection;
+            DeleteBtn.IsEnabled = _vm.HasAct && (_vm.HasSelection || _vm.HasRectSelection);
             CopyBtn.IsEnabled = _vm.HasAct && _vm.HasSelection;
             PasteBtn.IsEnabled = _vm.PasteEnabled;
             LocateBtn.IsEnabled = _vm.HasLevel;
