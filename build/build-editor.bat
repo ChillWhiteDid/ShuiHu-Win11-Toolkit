@@ -11,6 +11,8 @@ rem
 rem  The TEMP/APPDATA redirect exists because MSBuild child processes
 rem  cannot write %TEMP% nor read %APPDATA% inside this sandbox while
 rem  the parent process can. Details: doc\editor\dev-notes.md section 5.4.2.
+rem  -m:1 is required on this dev box: multi-process MSBuild fails inside the
+rem  sandbox (silent restore failure). Single-process is slower but reliable.
 rem ============================================================
 setlocal
 set "ROOT=%~dp0.."
@@ -25,7 +27,7 @@ if not exist "%ROOT%\editor\ShuiHuEdit.sln" (
 
 if not defined REA_TOOLS (
   echo [WARN] REA_TOOLS not resolved; falling back to dotnet on PATH.
-  dotnet build "%ROOT%\editor\ShuiHuEdit.sln" -c Release %*
+  dotnet build "%ROOT%\editor\ShuiHuEdit.sln" -c Release -m:1 %*
   exit /b %ERRORLEVEL%
 )
 
@@ -40,5 +42,5 @@ set "PATH=%REA_TOOLS%\dotnet;%PATH%"
 if not exist "%TEMP%" mkdir "%TEMP%"
 
 echo [build-editor] solution = %ROOT%\editor\ShuiHuEdit.sln
-dotnet build "%ROOT%\editor\ShuiHuEdit.sln" -c Release %*
+dotnet build "%ROOT%\editor\ShuiHuEdit.sln" -c Release -m:1 %*
 exit /b %ERRORLEVEL%
