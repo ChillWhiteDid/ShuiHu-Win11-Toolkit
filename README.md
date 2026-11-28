@@ -20,23 +20,31 @@
 - [`doc/reverse/README.md`](doc/reverse/README.md)——逆向分析资料索引（分析报告 / 专题 / 证据样本与 SHA-256）
 - 各版本变更说明见 **[GitHub Releases](https://github.com/ChillWhiteDid/ShuiHu-Win11-Toolkit/releases)**（仓库内归档于 `dist/RELEASE_NOTES_vX.Y.md`）
 
-# 快速开始：哪里存放原版游戏，哪里放音乐文件或者原版镜像，怎么运行游戏
+# 快速开始
 
-## 0. 前置条件
+两种方式任选其一：**只玩游戏 → 方式 A（懒人包，不编译）**；**想自己编译 / 改代码 → 方式 B（源码）**。
+
+## 方式 A｜懒人包：到 Release 下载，按包内说明运行（玩家推荐）
+
+1. 打开 **[Releases](https://github.com/ChillWhiteDid/ShuiHu-Win11-Toolkit/releases)** 页面，下载最新的 `ShuiHu-Win11-Layer-vX.Y.zip`（包内含预编译好的中间层 DLL 与编辑器，**不需要编译器，也不需要管理员**）。
+2. 解压到任意目录（路径尽量短、避免中文与空格）；把原版游戏目录整体放进解压目录的 `game\`（音乐 / 光盘镜像按包内说明放置）。
+3. 双击 **`start-game.bat`** 跑游戏；改存档 / 改数据双击 **`start-editor.bat`**。
+
+> **详细步骤以下载包里的说明为准**：包内 `使用说明.md`（游戏 / 中间层：安装、操作、配置、常见问题、卸载）与 `doc\编辑器使用说明.md`（编辑器四个页面怎么用）。
+> 本文件下面的「方式 B」是**源码构建流程**，玩家不需要看。
+
+## 方式 B｜从源码构建并运行（开发者）
+
+> 本节及以下 §0–§6 只给「想自己编译 / 改代码」的人；只玩不改请用上面的方式 A。
+
+### 0. 前置条件
 
 - Windows 11 64 位 + Windows PowerShell 5.1
 - 原版游戏文件（原版光盘/镜像安装出来的目录，共 **530 个文件**）
 
-**两种使用方式，任选其一**：
+以下工具链只对**方式 B** 需要（方式 A 用包里已编译好的程序，可跳过 §0.1–§0.3）。
 
-| 方式 | 需要什么 | 做法 |
-|---|---|---|
-| **A. 便携包（推荐给玩家）** | ❌ 不需要 | 下载 Release 的 `ShuiHu-Win11-Layer-vX.Y.zip`，解压即用（见 [`doc/shim/使用说明.md`](doc/shim/使用说明.md)） |
-| **B. 从源码构建（给开发者）** | 中间层：MinGW-w64 **i686** gcc<br>编辑器：**.NET SDK 8** | 按 §0.1 / §0.2 装工具链，再按 §3 编译 |
-
-下面 §0.1、§0.2 只对**方式 B** 需要（方式 A 用包里已编译好的程序）。
-
-### MinGW-w64 i686 gcc 安装与配置
+### 0.1 MinGW-w64 i686 gcc 安装与配置
 
 中间层是 **32 位 DLL**，必须用 **i686（32 位目标）的 gcc**；用 64 位 mingw64 编出来的是 64 位 DLL，游戏是 32 位进程，加载不了。**安装方式二选一**，装好后再做下面「让构建脚本找到 gcc」。
 
@@ -74,7 +82,7 @@
 `build\build-shim.bat` / `build\build-probe.bat` 的查找顺序：`%SHU_GCC%` → `PATH` 中的 `gcc.exe` → 仓库同级的 `..\..\tools\mingw\mingw32\bin\gcc.exe`（本机开发盒的遗留路径）→ 都找不到就报错退出。
 （编译时脚本会把 `TMP`/`TEMP` 指到仓库内的 `out\tmp\`，不影响系统临时目录。）
 
-### .NET SDK 8 安装与配置（编辑器用）
+### 0.2 .NET SDK 8 安装与配置（编辑器用）
 
 编辑器（存档 / 数据编辑器，**`.NET Framework 4.8` + WPF**）只需要 **.NET SDK 8**，**不需要 Visual Studio，也不需要 VS Build Tools**。
 
@@ -105,7 +113,7 @@ build\build-editor.bat
 > 产出物是 `net48` 程序：约 1–2 MB，PE 导入表只有 `mscoree.dll`。
 > 目标机 **Win10 1903+ / Win11 自带 .NET Framework 4.8**，所以最终用户**不需要装任何运行时**。
 
-### 本机（开发盒）的特殊情况
+### 0.3 本机（开发盒）的特殊情况
 
 以下只影响**在自动化沙箱里构建**，普通开发机不需要：
 
@@ -113,7 +121,7 @@ build\build-editor.bat
 - 绕法：构建前把 `TEMP`/`TMP`/`APPDATA`/`LOCALAPPDATA`/`DOTNET_CLI_HOME`/`NUGET_PACKAGES` 都指到仓库内目录；并且**工程不能放在 `%TEMP%` 下**。
 - 此外：本机 `Invoke-WebRequest` 对部分 https 主机报 TLS 错误，下载请用 `curl.exe`。
 
-## 1. 原版游戏放哪里
+### 1. 原版游戏放哪里
 
 把原版游戏目录**整体复制**到仓库的 `out\game\`，最终结构：
 
@@ -133,7 +141,7 @@ out\game\
 - 完整性核对：`out\baseline-sha256.txt` 是这 530 个文件的 SHA-256 基线。
 - 可执行文件选择顺序：`ShuiHu_org.exe`（原版，优先）→ `ShuiHu.org`（会自动复制成 `ShuiHu_org.exe`）→ `ShuiHu.exe`；`tools\start-game.ps1` 与测试脚本都按这个顺序。
 
-## 2. 音乐文件 / 原版镜像放哪里
+### 2. 音乐文件 / 原版镜像放哪里
 
 放到 `out\game\Music\`。中间层接管 CD-Audio MCI 自己播，优先级：
 
@@ -144,7 +152,7 @@ out\game\
 - 音乐文件有第三方版权，需自备，不入库。
 - 开关：`bin\shim.ini` 的 `bgm=1`（默认开）。
 
-## 3. 编译 + 注册
+### 3. 编译 + 注册
 
 > 方式 A（便携包）**跳过编译**：双击 `start-game.bat` 即可（自动临时注册 / 退出后清理）；
 > 想直接双击游戏 exe 的人才需要 `install.bat` 常驻注册。
@@ -165,7 +173,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1
 
 **接管机制**（编译参数、只写 32 位视图的原因、临时/常驻两种模式、白名单/转发规则）见 [`doc/shim/中间层说明.md`](doc/shim/中间层说明.md) §二。
 
-## 4. 运行游戏
+### 4. 运行游戏
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\start-game.ps1
@@ -179,7 +187,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\start-game.ps1
 - 窗口默认 2×（1280×960），可拖动、可缩放；开关都在 `bin\shim.ini`（`scale` / `border` / `avi_fill` / `bgm` / `patch_grp` 等）。
 - 直接双击 `out\game\ShuiHu.exe` 只在**常驻模式**（跑过 `install.ps1`）下可用。
 
-## 5. 改存档 / 改数据（编辑器）
+### 5. 改存档 / 改数据（编辑器）
 
 编辑器是 **.NET Framework 4.8 + WPF** 的绿色程序：不写注册表、不需要管理员权限，配置存在 exe 同目录的 `ShuiHuEdit.ini`。开发仓库可直接双击 **`tools\start-editor.bat`**。
 
@@ -196,7 +204,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\start-editor.ps1
 - 游戏运行中改存档会被游戏内存存档覆盖；改 `Data`/`Map` 需重启游戏生效（编辑器只提示、不阻止保存）。
 - 详细用法见 [`doc/editor/使用说明.md`](doc/editor/使用说明.md)；数据格式与旧版 V2.3 逐字节兼容（旧 CLI 与新 CLI 由 golden 对拍保证同一操作产出同一文件）。
 
-## 6. 验收 / 卸载
+### 6. 验收 / 卸载
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke-v1.ps1 -ExpectDump            # 冒烟：默认跳片头，~45s，14/14
