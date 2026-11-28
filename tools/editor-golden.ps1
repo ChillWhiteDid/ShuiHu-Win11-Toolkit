@@ -17,7 +17,8 @@
       · 只读命令（-verify/-list/-m/-goods/-map/-act）输出的关键数字（大小/金钱/锚点/记录数）
 
 .PARAMETER OldCli
-    旧 CLI 路径。默认 <repo>\..\shuihu-edit\bin\shuihu-edit-CLI.exe（只读使用）。
+    旧 CLI 路径。默认 <repo>\tools\frozen-cli\shuihu-edit-CLI.exe（冻结副本，只读使用；
+    未归档检出回退 <repo>\..\shuihu-edit\bin\shuihu-edit-CLI.exe）。
 
 .PARAMETER NewCli
     新 CLI 路径。默认 <repo>\editor\src\ShuiHuEdit.Cli\bin\Release\net48\ShuiHuEdit.Cli.exe。
@@ -49,7 +50,11 @@ $ErrorActionPreference = 'Stop'
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = Split-Path -Parent $scriptDir
 if ([string]::IsNullOrEmpty($OldCli)) {
-    $OldCli = Join-Path (Split-Path -Parent $repo) 'shuihu-edit\bin\shuihu-edit-CLI.exe'
+    # 旧 CLI 为 shuihu-edit 的冻结产物（2026-11-28 P0）；优先用仓库内 tools\frozen-cli\，
+    # 未归档的检出（旧仓库仍在同级目录）回退 ..\shuihu-edit\bin\。
+    $frozenCli = Join-Path $repo 'tools\frozen-cli\shuihu-edit-CLI.exe'
+    $legacyCli = Join-Path (Split-Path -Parent $repo) 'shuihu-edit\bin\shuihu-edit-CLI.exe'
+    $OldCli = if (Test-Path -LiteralPath $frozenCli) { $frozenCli } else { $legacyCli }
 }
 if ([string]::IsNullOrEmpty($NewCli)) {
     $NewCli = Join-Path $repo 'editor\src\ShuiHuEdit.Cli\bin\Release\net48\ShuiHuEdit.Cli.exe'
