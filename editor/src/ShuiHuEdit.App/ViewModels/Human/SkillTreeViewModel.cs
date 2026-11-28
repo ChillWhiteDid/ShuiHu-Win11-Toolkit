@@ -43,7 +43,7 @@ namespace ShuiHuEdit.App.ViewModels.Human
         /// <summary>技能名（<see cref="NamesData.SkillName"/>，来自 EXE 字符串表）。</summary>
         public string Name { get { return NamesData.SkillName(Sid); } }
 
-        /// <summary>列表显示文本：<c>Lv3 一鳴驚人 · 气45 · 威力-20【隐】</c>（不显示记录序号，列表已按 Lv 排序）。</summary>
+        /// <summary>列表显示文本：<c>★ Lv3 一鳴驚人 · 气45 · 威力-20</c>（隐藏技前缀五角星；不显示记录序号，列表已按 Lv 排序）。</summary>
         public string Display
         {
             get
@@ -54,8 +54,8 @@ namespace ShuiHuEdit.App.ViewModels.Human
                 {
                     s += " · 威力" + (Power > 0 ? "+" : string.Empty) + Power.ToString(CultureInfo.InvariantCulture);
                 }
-                if (Hidden != 0) s += "【隐】";
-                return s;
+                // 隐藏技（+0x05 != 0）用五角星前缀标记，替代原先的“【隐】”后缀（避免重复）。
+                return Hidden != 0 ? "★ " + s : s;
             }
         }
 
@@ -183,7 +183,7 @@ namespace ShuiHuEdit.App.ViewModels.Human
                 int field = k;
                 SkillFieldDef def = SkillFields.All[k];
                 _allEditors[k] = new FieldEditor(def.Label, def.Min, def.Max,
-                    delegate(int v) { return ApplyField(field, v); });
+                    delegate(int v) { return ApplyField(field, v); }, def.Tooltip);
             }
 
             for (int i = 0; i < n; i++)

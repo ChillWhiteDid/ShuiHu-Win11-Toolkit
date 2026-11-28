@@ -125,10 +125,11 @@
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
                                             <TextBlock Text="{Binding Label}" Style="{StaticResource Text.FieldLabel}"
-                                                       Width="66" />
+                                                       Width="66" ToolTip="{Binding Hint}" />
                                             <TextBox Style="{StaticResource FieldBox}" Width="58"
                                                      IsEnabled="{Binding IsEnabled}"
                                                      Text="{Binding Text, UpdateSourceTrigger=LostFocus}"
+                                                     ToolTip="{Binding Hint}"
                                                      KeyDown="OnFieldKeyDown" />
                                             <TextBlock Text="{Binding RangeText}" Style="{StaticResource Text.Faint}"
                                                        Width="48" Margin="4,0,0,0" VerticalAlignment="Center"
@@ -158,21 +159,27 @@
                                             <TextBlock Grid.Column="0" Text="{Binding Title}"
                                                        Style="{StaticResource Text.FieldLabel}" />
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,10,0">
-                                                <TextBlock Text="触发帧" Style="{StaticResource SegLabel}" />
+                                                <TextBlock Text="触发帧" Style="{StaticResource SegLabel}"
+                                                           ToolTip="{Binding Frame.Hint}" />
                                                 <TextBox Style="{StaticResource FieldBox}" Width="54"
                                                          Text="{Binding Frame.Text, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="{Binding Frame.Hint}"
                                                          KeyDown="OnFieldKeyDown" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,10,0">
-                                                <TextBlock Text="倍率%" Style="{StaticResource SegLabel}" />
+                                                <TextBlock Text="倍率%" Style="{StaticResource SegLabel}"
+                                                           ToolTip="{Binding Rate.Hint}" />
                                                 <TextBox Style="{StaticResource FieldBox}" Width="54"
                                                          Text="{Binding Rate.Text, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="{Binding Rate.Hint}"
                                                          KeyDown="OnFieldKeyDown" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="0,0,10,0">
-                                                <TextBlock Text="方向" Style="{StaticResource SegLabel}" />
+                                                <TextBlock Text="方向" Style="{StaticResource SegLabel}"
+                                                           ToolTip="{Binding Dir.Hint}" />
                                                 <TextBox Style="{StaticResource FieldBox}" Width="46"
                                                          Text="{Binding Dir.Text, UpdateSourceTrigger=LostFocus}"
+                                                         ToolTip="{Binding Dir.Hint}"
                                                          KeyDown="OnFieldKeyDown" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="4" Text="{Binding Note}" Style="{StaticResource Text.Faint}"
@@ -204,7 +211,9 @@
             <TextBlock Grid.Column="0" Text="{Binding ChangedText}" Style="{StaticResource Text.Dim}"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button Content="整条导入…" Width="100" Click="OnImportClick"
+                <Button x:Name="BtnEffectPreview" Content="效果预览…" Width="100" Click="OnPreviewEffectClick"
+                        ToolTip="预览该技能的特效动画（EFFECT.LIB，按「特效号/SE」取帧）；只读预览、不写盘" />
+                <Button Content="整条导入…" Width="100" Margin="8,0,0,0" Click="OnImportClick"
                         ToolTip="选择源职业的技能，把它的 58 B 整条覆盖到当前选中的技能（只改内存，落盘回页面）" />
                 <Button Content="还原技能修改" Width="120" Margin="8,0,0,0" Click="OnResetClick"
                         ToolTip="把技能子项恢复成本页载入时的样子（只影响内存）" />

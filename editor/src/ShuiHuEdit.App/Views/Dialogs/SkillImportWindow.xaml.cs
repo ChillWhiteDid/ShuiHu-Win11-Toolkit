@@ -134,8 +134,8 @@ namespace ShuiHuEdit.App.Views.Dialogs
             sb.AppendLine("威力         : " + _human.SkillPower(cls, i));
             sb.AppendLine("命中 / 暴击  : " + _human.SkillHit(cls, i) + " / " + _human.SkillCrit(cls, i));
             sb.AppendLine("射程 / 最小射程 : " + _human.SkillRange(cls, i) + " / " + _human.SkillMinReach(cls, i));
-            sb.AppendLine("范围半径     : " + _human.SkillAoe(cls, i));
-            sb.AppendLine("特效号 / SE  : " + _human.SkillStatus(cls, i));
+            sb.AppendLine("范围半径     : " + _human.SkillRange(cls, i));
+            sb.AppendLine("特效号 / SE  : " + _human.SkillAoe(cls, i));
             sb.AppendLine("动作块       : " + _human.SkillAction(cls, i));
             sb.AppendLine();
             sb.AppendLine("攻击段表（触发帧 / 倍率% / 方向）：");

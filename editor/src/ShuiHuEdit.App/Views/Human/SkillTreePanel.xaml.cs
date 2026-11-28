@@ -20,6 +20,21 @@ namespace ShuiHuEdit.App.Views.Human
 
         private SkillTreeViewModel Vm { get { return DataContext as SkillTreeViewModel; } }
 
+        /// <summary>请求预览当前技能的特效（参数 = 职业 id, 技能记录下标）；由宿主页面接住并弹窗。</summary>
+        public event Action<int, int> PreviewEffectRequested;
+
+        private void OnPreviewEffectClick(object sender, RoutedEventArgs e)
+        {
+            SkillTreeViewModel vm = Vm;
+            if (vm == null || !vm.HasSelection)
+            {
+                MessageBox.Show("请先选择要预览的技能。", "ShuiHuEdit — 效果预览",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (PreviewEffectRequested != null) PreviewEffectRequested(vm.ClassIndex, vm.SelectedIndex);
+        }
+
         /// <summary>字段输入框里按回车 = 失焦提交（与人物页字段一致的交互）。</summary>
         private void OnFieldKeyDown(object sender, KeyEventArgs e)
         {

@@ -9,6 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ShuiHuEdit.App.ViewModels;
 using ShuiHuEdit.App.Views;
+using ShuiHuEdit.Core;
 
 namespace ShuiHuEdit.App
 {
@@ -155,10 +156,145 @@ namespace ShuiHuEdit.App
                     }
                     dlg.Close();
                     sb.AppendLine("dialog OK : 写入预览 " + dw + "x" + dh + " → " + dlgPath);
+
+                    // 技能字段 tooltip 自检：29 个字段（14 标量 + 5 段 × 3）都必须有释义
+                    int withHint = 0;
+                    for (int k = 0; k < ViewModels.Human.SkillFields.Count; k++)
+                    {
+                        string tip = ViewModels.Human.SkillFields.All[k].Tooltip;
+                        if (!string.IsNullOrWhiteSpace(tip)) withHint++;
+                    }
+                    if (withHint != ViewModels.Human.SkillFields.Count)
+                    {
+                        throw new InvalidOperationException(
+                            "技能字段 tooltip 缺失：" + withHint + "/" + ViewModels.Human.SkillFields.Count);
+                    }
+                    sb.AppendLine("tooltip OK : " + withHint + "/" + ViewModels.Human.SkillFields.Count +
+                                  " 个技能字段均有释义（示例「范围半径」：" +
+                                  ViewModels.Human.SkillFields.All[10].Tooltip + "）");
                 }
                 catch (Exception dex)
                 {
                     errors.Add("写入预览对话框构造失败：" + dex);
+                }
+
+                // 技能释放预览窗：临时地图 + MAN.LIB 人物动作 + EFFECT.LIB 特效叠加 → 离屏渲染
+                try
+                {
+                    string gameDir3 = vm.HasGameDirectory ? vm.GameDirectory : null;
+                    string dataDir2 = null;
+                    if (!string.IsNullOrEmpty(gameDir3))
+                    {
+                        string d3 = Path.Combine(gameDir3, "Data");
+                        if (File.Exists(Path.Combine(d3, "MAN.LIB"))) dataDir2 = d3;
+                        else if (File.Exists(Path.Combine(gameDir3, "MAN.LIB"))) dataDir2 = gameDir3;
+                    }
+
+                    if (dataDir2 == null)
+                    {
+                        sb.AppendLine("combo SKIP : 未找到 MAN.LIB（不计失败）");
+                    }
+                    else
+                    {
+                        ShPal pal2;
+                        ShMan man2;
+                        if (ShPal.Load(Path.Combine(dataDir2, "DEFAULT.PAL"), out pal2) != 0)
+                        {
+                            sb.AppendLine("combo SKIP : DEFAULT.PAL 读取失败");
+                        }
+                        else if (ShMan.Open(Path.Combine(dataDir2, "MAN.LIB"), out man2) != 0)
+                        {
+                            sb.AppendLine("combo SKIP : MAN.LIB 打开失败");
+                        }
+                        else
+                        {
+                            ShEffect eff2 = null;
+                            try
+                            {
+                                if (File.Exists(Path.Combine(dataDir2, "EFFECT.LIB")))
+                                {
+                                    if (ShEffect.Open(Path.Combine(dataDir2, "EFFECT.LIB"), out eff2) != 0) eff2 = null;
+                                }
+
+                                // 从 HUMAN.HUM 里挑一个「真有特效」的技能（+0x06 > 0）来验证真实映射，
+                                // 而不是拿固定特效号硬编码（2026-11-27 曾因把 +0x0A 附加状态% 当特效号而误判）。
+                                int useCls = 0, useSkill = 0, useSe = eff2 != null ? 1 : 0, useK = 0;
+                                int useReach = 1, useMinReach = 1, useAoe = 1, useCat = 0;
+                                ShHuman hum = null;
+                                if (ShHuman.Load(Path.Combine(dataDir2, "HUMAN.HUM"), out hum) == 0 && hum != null)
+                                {
+                                    bool found = false;
+                                    for (int c = 0; c < hum.Count && !found; c++)
+                                    {
+                                        int n = hum.SkillCount(c);
+                                        for (int i = 0; i < n; i++)
+                                        {
+                                            int se = hum.SkillAoe(c, i); // +0x06 = 特效号/SE
+                                            if (se <= 0) continue;
+                                            useCls = c;
+                                            useSkill = i;
+                                            useSe = se;
+                                            useK = hum.SkillAction(c, i);
+                                            useReach = hum.SkillReach(c, i);
+                                            useMinReach = hum.SkillMinReach(c, i);
+                                            useAoe = hum.SkillRange(c, i);
+                                            useCat = hum.SkillCat(c, i);
+                                            found = true;
+                                            break;
+                                        }
+                                    }
+                                }
+
+                                var pw = new Views.Dialogs.SkillPlayPreviewWindow(pal2, man2, eff2, useCls, 0, useK,
+                                    eff2 != null ? useSe - 1 : -1, useReach, useMinReach, useAoe, useCat,
+                                    "smoke — 技能释放预览",
+                                    "smoke：职业 " + useCls + " 技能 #" + useSkill + " · SE " + useSe + " · 动作组 " + useK);
+                                pw.WindowStartupLocation = WindowStartupLocation.Manual;
+                                pw.Left = -20000;
+                                pw.Top = -20000;
+                                pw.ShowInTaskbar = false;
+                                pw.Show();
+                                Pump();
+                                pw.UpdateLayout();
+
+                                int pww = (int)Math.Round(pw.ActualWidth);
+                                int phh = (int)Math.Round(pw.ActualHeight);
+                                if (pww <= 0 || phh <= 0) throw new InvalidOperationException("释放预览窗尺寸非法：" + pww + "x" + phh);
+                                var prb = new RenderTargetBitmap(pww, phh, 96, 96, PixelFormats.Pbgra32);
+                                prb.Render(pw);
+                                var penc = new PngBitmapEncoder();
+                                penc.Frames.Add(BitmapFrame.Create(prb));
+                                string ppath = Path.Combine(Path.GetDirectoryName(outPath) ?? ".", "smoke-combo.png");
+                                using (var pfs = new FileStream(ppath, FileMode.Create, FileAccess.Write))
+                                {
+                                    penc.Save(pfs);
+                                }
+                                int casterFrames = pw.CasterFrameCount;
+                                int effectFrames = pw.EffectFrameCount;
+                                pw.Close();
+                                if (casterFrames <= 0) throw new InvalidOperationException("人物动作帧数为 0");
+                                if (eff2 != null && effectFrames <= 0) throw new InvalidOperationException(
+                                    "有 SE=" + useSe + " 却解不出特效帧（职业 " + useCls + " 技能 #" + useSkill + "）");
+                                if (pw.CandidateCount <= 0) throw new InvalidOperationException("可选目标格为 0");
+                                sb.AppendLine("combo OK : 职业 " + useCls + " 技能 #" + useSkill + " SE " + useSe +
+                                              " 动作帧 " + casterFrames + " 特效帧 " + effectFrames +
+                                              " 可选目标 " + pw.CandidateCount + " 格 默认目标 (" + pw.TargetCellX +
+                                              "," + pw.TargetCellY + ") 距离 " + pw.TargetDistance +
+                                              " 范围 " + useReach + "(最小" + useMinReach + ") 环数 " + useAoe +
+                                              " 类别 " + useCat + "→图案 " + pw.PatternKind +
+                                              " 覆盖 " + pw.FootprintCount + " 格 → " + ppath);
+                            }
+                            finally
+                            {
+                                if (eff2 != null) eff2.Close();
+                                man2.Close();
+                            }
+                        }
+                    }
+                }
+                catch (Exception pex)
+                {
+                    errors.Add("技能释放预览构造失败：" + pex);
                 }
             }
             catch (Exception ex)

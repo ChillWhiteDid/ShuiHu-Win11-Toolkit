@@ -222,6 +222,60 @@ namespace ShuiHuEdit.Core
         }
 
         /// <summary>
+        /// 取「职业 + 动作码 + 同动作码组序号 k + 朝向」的逐帧条目区间（闭区间，单位 = 19 B 条目下标）。
+        /// <para>语义（分析报告 §4.36 / 动画时钟报告）：表A[cls] 给出段区间
+        /// <c>[首片段, 末片段, 数量, 0]</c>；段按 <b>4 个一组（朝向 0..3）</b>排列，同组 4 段动作码相同。
+        /// 技能 58 B 子项的 <c>+0x03</c> 就是「同动作码内的第几组（k）」：技能/待机动作码 = 0，
+        /// 走路 = 1、受击 = 2、防御 = 3。</para>
+        /// </summary>
+        /// <param name="cls">形象类（= 职业 id）。</param>
+        /// <param name="action">动作码（0 = 待机/技能，1 = 走路，2 = 受击，3 = 防御）。</param>
+        /// <param name="groupK">同动作码内的第几组（0 基）。</param>
+        /// <param name="facing">朝向 0..3。</param>
+        /// <returns>0 = 成功；-1 = 未打开 / 参数越界 / 该职业没有该动作组。</returns>
+        public int AnimRange(int cls, int action, int groupK, int facing, out int firstEntry, out int lastEntry)
+        {
+            firstEntry = 0;
+            lastEntry = 0;
+            if (_fp == null || _idx == null || _tblA == null || _tblB == null) return -1;
+            if (cls < 0 || cls >= Na || facing < 0 || facing > 3 || groupK < 0) return -1;
+
+            int a = cls * TableItemSize;
+            int firstSeg = ByteUtil.U16(_tblA, a + 0);
+            int segCount = ByteUtil.U16(_tblA, a + 4);
+            if (firstSeg < 0 || segCount <= 0 || firstSeg + segCount > Nb) return -1;
+
+            int groupStart = -1;
+            int seen = 0;
+            for (int g = firstSeg; g + 4 <= firstSeg + segCount; g += 4)
+            {
+                int act = ByteUtil.U16(_tblB, g * TableItemSize + 6);
+                if (act != action) continue;
+                if (seen == groupK) { groupStart = g; break; }
+                seen++;
+            }
+            if (groupStart < 0) return -1;
+
+            int seg = groupStart + facing;
+            if (seg < firstSeg || seg >= firstSeg + segCount) return -1;
+            if (ByteUtil.U16(_tblB, seg * TableItemSize + 6) != action) return -1;
+
+            int fe = ByteUtil.U16(_tblB, seg * TableItemSize + 0);
+            int le = ByteUtil.U16(_tblB, seg * TableItemSize + 2);
+            if (fe < 0 || le < fe || le >= Count) return -1;
+
+            firstEntry = fe;
+            lastEntry = le;
+            return 0;
+        }
+
+        /// <summary>解码任意 19 B 条目（供动画预览按条目下标取帧）。返回 0 = 成功。</summary>
+        public int FrameEntry(int entry, out byte[] px, out int w, out int h)
+        {
+            return DecodeEntry(entry, out px, out w, out h);
+        }
+
+        /// <summary>
         /// 解码一个 19 B 条目。对应旧 C <c>manimg.c::decode_entry</c>（静态函数）。
         /// 像素编码与 GRP 相同，统一走 <see cref="ShRleCodec"/>。
         /// </summary>

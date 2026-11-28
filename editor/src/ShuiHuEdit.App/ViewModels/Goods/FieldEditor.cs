@@ -26,16 +26,21 @@ namespace ShuiHuEdit.App.ViewModels.Goods
         /// <param name="min">允许下限（含）。</param>
         /// <param name="max">允许上限（含）。</param>
         /// <param name="commit">合法值回调：返回 true 表示已接受；false 表示被底层拒绝（会还原显示值）。</param>
-        public FieldEditor(string label, int min, int max, Func<int, bool> commit)
+        /// <param name="hint">悬停提示（字段详细释义，可空）。</param>
+        public FieldEditor(string label, int min, int max, Func<int, bool> commit, string hint = null)
         {
             Label = label ?? string.Empty;
             Min = min;
             Max = max;
             _commit = commit;
+            Hint = hint;
         }
 
         /// <summary>字段中文标签。</summary>
         public string Label { get; private set; }
+
+        /// <summary>悬停提示：字段详细释义（偏移/含义/对预览的影响），无提示时为 null。</summary>
+        public string Hint { get; private set; }
 
         /// <summary>允许下限（含）。</summary>
         public int Min { get; private set; }
