@@ -325,7 +325,7 @@ namespace ShuiHuEdit.App.ViewModels
 
         public string WindowTitle
         {
-            get { return "水浒传之梁山好汉 — 存档编辑器 " + App.AppVersion; }
+            get { return "水浒传之梁山好汉 — 数据编辑器 " + App.AppVersion; }
         }
 
         // ------------------------------------------------------------ 命令

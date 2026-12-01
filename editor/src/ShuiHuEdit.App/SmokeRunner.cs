@@ -63,6 +63,7 @@ namespace ShuiHuEdit.App
                 if (vm == null) throw new InvalidOperationException("ShellWindow.DataContext 不是 ShellViewModel");
 
                 sb.AppendLine("window = " + window.ActualWidth + "x" + window.ActualHeight);
+                sb.AppendLine("title = " + window.Title);
                 sb.AppendLine("gameDir = " + (vm.HasGameDirectory ? vm.GameDirectory : "（未选择 / 无效）"));
                 sb.AppendLine("saveChoices = " + vm.SaveChoices.Count + " / goodsChoices = " + vm.GoodsChoices.Count + " / mapChoices = " + vm.MapChoices.Count);
                 // 排序自检：下拉项顺序（自然排序下应为 ACT2-2 < ACT3-1 < … < ACT10-1）
@@ -172,10 +173,75 @@ namespace ShuiHuEdit.App
                     sb.AppendLine("tooltip OK : " + withHint + "/" + ViewModels.Human.SkillFields.Count +
                                   " 个技能字段均有释义（示例「范围半径」：" +
                                   ViewModels.Human.SkillFields.All[10].Tooltip + "）");
+
+                    // PAB 编辑器窗口离屏自检：验证 XAML、解析、段/记录列表构造（不写盘）。
+                    string mapDir = Path.Combine(gameDir ?? string.Empty, "Map");
+                    string pabPath = null;
+                    if (Directory.Exists(mapDir))
+                    {
+                        string preferred = Path.Combine(mapDir, "N01.PAB");
+                        pabPath = File.Exists(preferred) ? preferred : Directory.GetFiles(mapDir, "*.PAB").FirstOrDefault();
+                    }
+                    if (!string.IsNullOrEmpty(pabPath))
+                    {
+                        var pabWin = new Views.PabEditorWindow(pabPath);
+                        pabWin.WindowStartupLocation = WindowStartupLocation.Manual;
+                        pabWin.Left = -20000;
+                        pabWin.Top = -20000;
+                        pabWin.ShowInTaskbar = false;
+                        pabWin.Show();
+                        Pump();
+                        pabWin.UpdateLayout();
+                        int pw = (int)Math.Round(pabWin.ActualWidth);
+                        int ph = (int)Math.Round(pabWin.ActualHeight);
+                        if (pw <= 0 || ph <= 0) throw new InvalidOperationException("PAB 窗口尺寸非法：" + pw + "x" + ph);
+                        var prb = new RenderTargetBitmap(pw, ph, 96, 96, PixelFormats.Pbgra32);
+                        prb.Render(pabWin);
+                        var penc = new PngBitmapEncoder();
+                        penc.Frames.Add(BitmapFrame.Create(prb));
+                        string pabPng = Path.Combine(Path.GetDirectoryName(outPath) ?? ".", "smoke-pab.png");
+                        using (var pfs = new FileStream(pabPng, FileMode.Create, FileAccess.Write))
+                        {
+                            penc.Save(pfs);
+                        }
+                        pabWin.Close();
+                        sb.AppendLine("pab editor OK : " + pabWin.Title + " " + pw + "x" + ph + " → " + pabPng);
+
+                        // PAB 剧情预览窗口：构造/载入地图/渲染 640×480 对白框（不写盘）。
+                        ShPab previewPab;
+                        if (ShPab.Load(pabPath, out previewPab) == 0 &&
+                            previewPab.Segments.Count > 0)
+                        {
+                            var previewWin = new Views.PabPreviewWindow(previewPab, pabPath, 0);
+                            previewWin.WindowStartupLocation = WindowStartupLocation.Manual;
+                            previewWin.Left = -20000;
+                            previewWin.Top = -20000;
+                            previewWin.ShowInTaskbar = false;
+                            previewWin.Show();
+                            Pump();
+                            previewWin.UpdateLayout();
+                            int vw = (int)Math.Round(previewWin.ActualWidth);
+                            int vh = (int)Math.Round(previewWin.ActualHeight);
+                            if (vw <= 0 || vh <= 0)
+                                throw new InvalidOperationException("PAB 预览窗口尺寸非法：" + vw + "x" + vh);
+                            var vrb = new RenderTargetBitmap(vw, vh, 96, 96, PixelFormats.Pbgra32);
+                            vrb.Render(previewWin);
+                            var venc = new PngBitmapEncoder();
+                            venc.Frames.Add(BitmapFrame.Create(vrb));
+                            string previewPng = Path.Combine(Path.GetDirectoryName(outPath) ?? ".", "smoke-pab-preview.png");
+                            using (var vfs = new FileStream(previewPng, FileMode.Create, FileAccess.Write))
+                            {
+                                venc.Save(vfs);
+                            }
+                            previewWin.Close();
+                            sb.AppendLine("pab preview OK : " + previewWin.Title + " " + vw + "x" + vh +
+                                          " → " + previewPng);
+                        }
+                    }
                 }
                 catch (Exception dex)
                 {
-                    errors.Add("写入预览对话框构造失败：" + dex);
+                    errors.Add("写入预览/PAB 对话框构造失败：" + dex);
                 }
 
                 // 技能释放预览窗：临时地图 + MAN.LIB 人物动作 + EFFECT.LIB 特效叠加 → 离屏渲染

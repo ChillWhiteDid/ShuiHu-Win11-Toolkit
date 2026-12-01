@@ -52,11 +52,34 @@ namespace ShuiHuEdit.App.Views
 
         public override string Title { get { return "关卡编辑"; } }
 
-        public override string Subtitle { get { return "MAP 棋盘 + ACT 布阵（游戏本体数据）"; } }
+        public override string Subtitle { get { return "MAP 棋盘 + ACT 布阵 + PAB 脚本（游戏本体数据）"; } }
 
         public override bool CanWrite { get { return true; } }
 
         public override string WriteLabel { get { return "写入地图"; } }
+
+        /// <summary>打开当前关卡的 PAB 脚本编辑器（独立窗口；不改 MAP/ACT）。</summary>
+        private void Pab_Click(object sender, RoutedEventArgs e)
+        {
+            if (Ctx == null || !_vm.HasLevel || _vm.Data == null || string.IsNullOrEmpty(_vm.Data.MapName))
+            {
+                ShowError("PAB 脚本", "请先打开一个关卡，再编辑它的 PAB 脚本。");
+                return;
+            }
+
+            string path = Path.Combine(Ctx.Dir.MapDirectory, _vm.Data.MapName + ".PAB");
+            if (!File.Exists(path))
+            {
+                ShowError("PAB 脚本", "找不到 PAB 文件：\n" + path);
+                return;
+            }
+
+            var win = new PabEditorWindow(path);
+            win.Owner = Window.GetWindow(this);
+            win.ShowDialog();
+            if (win.Saved)
+                Notify("PAB 脚本已保存：" + Path.GetFileName(path));
+        }
 
         // ---------------------------------------------------------------- 生命周期
 

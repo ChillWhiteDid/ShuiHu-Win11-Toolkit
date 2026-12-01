@@ -178,9 +178,12 @@
                           ToolTip="显示/隐藏菱形网格线" />
                 <ToggleButton x:Name="PaletteToggle" Content="图块板" Width="68" Height="28" Margin="0,0,4,0"
                               IsChecked="{Binding PaletteVisible}" ToolTip="从 GROUND.GRP 里选图块当画笔（P6）" />
-                <ToggleButton x:Name="BoardToggle" Content="布阵面板" Width="84" Height="28" Margin="0,0,12,0"
+                <ToggleButton x:Name="BoardToggle" Content="布阵面板" Width="84" Height="28" Margin="0,0,6,0"
                               IsChecked="True" Checked="BoardToggle_Checked" Unchecked="BoardToggle_Unchecked"
                               ToolTip="收起/展开下方布阵记录表" />
+                <Button x:Name="PabBtn" Content="PAB 脚本…" Width="96" Height="28" Margin="0,0,12,0"
+                        Click="Pab_Click"
+                        ToolTip="编辑当前关卡的 .PAB：A/B/C 头、对话/结局文本、回合上限、BGM/SE、条件查看" />
 
                 <TextBlock Text="X" Style="{StaticResource Text.FieldLabel}" Margin="0,0,3,0" />
                 <TextBox x:Name="LocateXBox" Width="46" Height="28" Margin="0,0,6,0" ToolTip="格 X（0..地图宽-1）" />

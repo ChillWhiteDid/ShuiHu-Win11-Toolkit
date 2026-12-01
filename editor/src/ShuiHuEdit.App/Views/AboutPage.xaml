@@ -7,7 +7,7 @@
 
             <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="水浒传之梁山好汉 — 存档编辑器" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Text="水浒传之梁山好汉 — 数据编辑器" FontSize="20" FontWeight="SemiBold" />
                     <TextBlock x:Name="TxtVersion" Style="{StaticResource Text.Dim}" Margin="0,6,0,0" />
                     <TextBlock Text="重制版：原 Win32 C 版（V2.3，Win98 兼容）→ .NET Framework 4.8 + WPF"
                                Style="{StaticResource Text.Dim}" Margin="0,4,0,0" TextWrapping="Wrap" />
