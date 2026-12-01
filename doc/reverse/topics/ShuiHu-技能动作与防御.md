@@ -1,6 +1,6 @@
 # ShuiHu 技能字段 / 技能动作组 / 防御姿态 —— 收口报告
 
-> 目标：`ShuiHu\ShuiHu\ShuiHu.org`（PE32 x86，SHA-256 `f892318b…b31787`，Ghidra image base `0x400000`）
+> 目标：`WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（PE32 x86，SHA-256 `f892318b…b31787`，Ghidra image base `0x400000`）
 > 工具：REA / Ghidra 12.1.4（`procedure_pseudo_code` / `procedure_assembly` / `procedure_callers` / `procedure_references` / `read_bytes` / `search_bytes`）；
 > 两处 Ghidra 函数空洞（`0x405820`、`0x409540`）用 `REA\tools\mingw\mingw32\bin\objdump.exe` 手工解码（**非 REA**，文中逐处标注）；
 > 数据文件（`HUMAN.HUM` / `MAN.LIB` / `EFFECT.LIB`）用 Python 只读解析。

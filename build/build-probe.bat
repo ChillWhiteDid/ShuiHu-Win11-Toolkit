@@ -16,7 +16,7 @@ if defined SHU_GCC set "GCC=%SHU_GCC%"
 if not defined GCC (
   for %%I in (gcc.exe) do if not "%%~$PATH:I"=="" set "GCC=%%~$PATH:I"
 )
-if not defined GCC if exist "%ROOT%\..\..\tools\mingw\mingw32\bin\gcc.exe" set "GCC=%ROOT%\..\..\tools\mingw\mingw32\bin\gcc.exe"
+if not defined GCC if exist "%ROOT%\..\..\..\tools\mingw\mingw32\bin\gcc.exe" set "GCC=%ROOT%\..\..\..\tools\mingw\mingw32\bin\gcc.exe"
 set "TMP=%ROOT%\out\tmp"
 set "TEMP=%TMP%"
 

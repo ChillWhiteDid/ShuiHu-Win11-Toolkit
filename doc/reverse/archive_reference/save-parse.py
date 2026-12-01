@@ -21,7 +21,7 @@ import os
 import struct
 import sys
 
-SAVEDIR = r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\Save"
+SAVEDIR = os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Save")
 
 # 单位记录中相对锚点的字段（§4.28/§4.29/§4.30 标定值）
 REL = {

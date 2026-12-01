@@ -1,10 +1,10 @@
 # ShuiHu PANEL.LIB / HEAD.LIB 像素压缩格式规格（format 1 / format 2）
 
 - 版本：v1.0（2026-11-16）
-- 目标：`ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`）
-  与资源 `ShuiHu\ShuiHu\Data\PANEL.LIB`（2,165,543 B）、`ShuiHu\ShuiHu\Data\HEAD.LIB`（1,228,366 B）
-- 参考实现：`ShuiHu\ShuiHu-Re\tools\panel-decode.py`（纯标准库，输出 24bpp BMP / PNG / PPM）
-- 验证产物：`ShuiHu\ShuiHu-Re\tools\panel-out\`（ent99/ent67/ent79 的 BMP、全条目贴图、HEAD 头像）
+- 目标：`WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`）
+  与资源 `WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB`（2,165,543 B）、`WorkingDir\ShuiHu\ShuiHu\Data\HEAD.LIB`（1,228,366 B）
+- 参考实现：`WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py`（纯标准库，输出 24bpp BMP / PNG / PPM）
+- 验证产物：`WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-out\`（ent99/ent67/ent79 的 BMP、全条目贴图、HEAD 头像）
 
 ## 0. 结论摘要
 
@@ -444,17 +444,17 @@ ent62/63/80/81/94 的“水平相邻相同率”只有 3–10%，看起来像噪
 
 ```
 # 1) 列条目 / 组映射
-python ShuiHu\ShuiHu-Re\tools\panel-decode.py --list   ShuiHu\ShuiHu\Data\PANEL.LIB
-python ShuiHu\ShuiHu-Re\tools\panel-decode.py --groups ShuiHu\ShuiHu\Data\PANEL.LIB
+python WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py --list   WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB
+python WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py --groups WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB
 
 # 2) 闭合校验（输出 "条目 112 个；行扫描闭合 112 个；不闭合 0 个"）
-python ShuiHu\ShuiHu-Re\tools\panel-decode.py --verify ShuiHu\ShuiHu\Data\PANEL.LIB
-python ShuiHu\ShuiHu-Re\tools\panel-decode.py --verify ShuiHu\ShuiHu\Data\HEAD.LIB
+python WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py --verify WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB
+python WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py --verify WorkingDir\ShuiHu\ShuiHu\Data\HEAD.LIB
 
 # 3) 三个必做条目
-python ShuiHu\ShuiHu-Re\tools\panel-decode.py ShuiHu\ShuiHu\Data\PANEL.LIB 99  ShuiHu\ShuiHu-Re\tools\panel-out\panel99.bmp
-python ShuiHu\ShuiHu-Re\tools\panel-decode.py ShuiHu\ShuiHu\Data\PANEL.LIB 67  ShuiHu\ShuiHu-Re\tools\panel-out\panel67.bmp
-python ShuiHu\ShuiHu-Re\tools\panel-decode.py ShuiHu\ShuiHu\Data\PANEL.LIB 79  ShuiHu\ShuiHu-Re\tools\panel-out\panel79.bmp
+python WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB 99  WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-out\panel99.bmp
+python WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB 67  WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-out\panel67.bmp
+python WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-decode.py WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB 79  WorkingDir\ShuiHu\ShuiHu-Re\tools\panel-out\panel79.bmp
 ```
 
 REA 证据记录（Ghidra 12.1.4，VA 坐标系，`.text` RVA = 文件偏移，ImageBase `0x400000`）：

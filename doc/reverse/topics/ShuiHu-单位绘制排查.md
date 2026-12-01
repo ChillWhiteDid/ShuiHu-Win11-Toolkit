@@ -1,8 +1,8 @@
 # ShuiHu 单位绘制排查：N03 两个 ACT 单位原版不绘制
 
-- 目标：`ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`，PE32 x86，ImageBase `0x400000`，文中地址均为 **VA**）
+- 目标：`WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`，PE32 x86，ImageBase `0x400000`，文中地址均为 **VA**）
 - 分析工具：REA（`mcp__rea__*`，Ghidra 12.1.4 provider）为主；Ghidra 有函数空洞处用 `REA\tools\mingw\mingw32\bin\objdump.exe` 做字节级反汇编（文中标「非 REA」）
-- 数据文件：`ShuiHu\ShuiHu\Map\N03.ACT_20261115-003048.bak`（2785 B / 73 条，SHA-256 `8302400f3be653d2e8d9fe42c4bcd43f2bbec74daa52bfb62feafc66687e700e`）、`ShuiHu\ShuiHu\Data\MAN.LIB`
+- 数据文件：`WorkingDir\ShuiHu\ShuiHu\Map\N03.ACT_20261115-003048.bak`（2785 B / 73 条，SHA-256 `8302400f3be653d2e8d9fe42c4bcd43f2bbec74daa52bfb62feafc66687e700e`）、`WorkingDir\ShuiHu\ShuiHu\Data\MAN.LIB`
 - 只读分析，未修改二进制。
 
 ---
@@ -363,7 +363,7 @@ do { memset(row, param_5, width); row += stride; } while (y <= y1);
 
 | 操作 | 目标 | 结果要点 |
 |---|---|---|
-| `open_binary` | `ShuiHu\ShuiHu\ShuiHu.org` | sha256 `f892318b…b31787`，x86 PE |
+| `open_binary` | `WorkingDir\ShuiHu\ShuiHu\ShuiHu.org` | sha256 `f892318b…b31787`，x86 PE |
 | `procedure_pseudo_code` | `0x412CF0` | 三遍遍历，阶段 3 无过滤（§1 原文） |
 | `procedure_pseudo_code` / 批 | `0x409CA0`、`0x409CB0`、`0x409C30` | 纯访问器：count@+0x2C、array@+0x26、cell 12 B |
 | `procedure_pseudo_code` / 批 | `0x403370`、`0x403250`、`0x40C240`、`0x40C1A0`、`0x410A20` | 单位生成/入列/可见位清零证据 |

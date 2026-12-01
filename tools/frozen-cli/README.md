@@ -1,6 +1,6 @@
 ﻿# frozen-cli —— golden 对拍用的冻结旧 CLI（只读）
 
-来源：`REA\ShuiHu\shuihu-edit\bin\`（编辑器 V2.3，git HEAD `24f2780` / 2026-11-15）
+来源：`REA\WorkingDir\ShuiHu\shuihu-edit\bin\`（编辑器 V2.3，git HEAD `24f2780` / 2026-11-15）
 复制日期：2026-11-28（`shuihu-edit` 归档前 P0 冻结；原仓库已于 2026-11-28 归档）
 
 | 文件 | 字节 | SHA-256 |

@@ -1,7 +1,7 @@
 # ShuiHu 中立单位（team==1）行为定案
 
 > 状态：**v1.0（2026-11-17）**
-> 目标：`ShuiHu\ShuiHu\ShuiHu.org`（PE32/x86，SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`）
+> 目标：`WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（PE32/x86，SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`）
 > 工具：REA MCP（Ghidra 12.1.4），地址一律 **VA**（= RVA + `0x400000`）
 > 关联：`ShuiHu-战斗系统.md`（战斗时序/伤害）、`ShuiHu-技能与朝向.md`（技能取数）、`ShuiHu-PAB脚本格式.md`（胜负条件）
 
@@ -391,7 +391,7 @@ void* FUN_0040d930(battle, self):
 
 ### 6.2 N03 实测数据佐证（为什么"team 不同即敌对"会让开局即负）
 
-对宿主 `ShuiHu\ShuiHu\Map\N03.ACT` 用 Python 按 ACT 38 B 记录解码（非 REA，纯数据读取）：
+对宿主 `WorkingDir\ShuiHu\ShuiHu\Map\N03.ACT` 用 Python 按 ACT 38 B 记录解码（非 REA，纯数据读取）：
 
 ```
 N03.ACT  2747 B  记录数 72  team 直方图 {0:6, 1:7, 2:56, 4:3}

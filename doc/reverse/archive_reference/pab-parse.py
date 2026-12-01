@@ -22,8 +22,8 @@ import struct
 import sys
 import collections
 
-MAPDIR = r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\Map"
-EXE = r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\ShuiHu.org"
+MAPDIR = os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Map")
+EXE = os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\ShuiHu.org")
 NAME_TABLE_VA = 0x443A5C
 
 MAIN_TYPES = {0x0C: '设说话人/焦点', 0x0D: '对白', 0x0E: '参数E', 0x0F: '参数F',

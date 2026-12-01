@@ -1,7 +1,7 @@
 ﻿# ShuiHu MAN 动画时钟（推进 / 帧率 / 回绕 / 重置）
 
 - 任务：task-23（T23 查清 MAN 动画时钟）
-- 目标：`ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`，311,296 B），数据 `ShuiHu\ShuiHu\Data\MAN.LIB`（51,629,103 B）
+- 目标：`WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`，311,296 B），数据 `WorkingDir\ShuiHu\ShuiHu\Data\MAN.LIB`（51,629,103 B）
 - 方法：REA（Ghidra 12.1.4）反编译 `FUN_004073E0` / `FUN_00407550` / `FUN_00404700` / `FUN_00405A00` / `FUN_0041C080` / `FUN_004046F0`；Ghidra 函数空洞段（`0x405820`、`0x4082D0`、`0x40E0B0`、`0x412900` 等）改用 `REA\tools\mingw\mingw32\bin\objdump.exe -d -M intel`（**非 REA**，4,431,899 B / 约 13.6 万行）+ 自写 PE/表解析脚本（**非 REA**）交叉取证
 - 分级：`[观察]` = 汇编/反编译或数据直接可见；`[推断]` = 由多处观察合成；`[未知]` = 缺证据
 - 只维护这一份；与既有报告冲突处在 §9 单列

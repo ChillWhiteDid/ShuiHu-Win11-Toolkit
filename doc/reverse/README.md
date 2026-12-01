@@ -39,4 +39,4 @@
 | `probe_skill_C.sav` | `0990C454F148F1D851D49DEFA07EB8ABF88E8526C9FDFC3FE1E2752AA1D371A5` |
 | `probe_crit99_20261111.png` | `689C862435A38E824AD473ADA1F0D409C4509D6AE2C022ABCBF7DF38DC8FD261` |
 
-> 来源：`ShuiHu\ShuiHu-Re\`（2026-11-27 迁入 28 个文件；2026-11-28 补迁 P0 参考脚本到 `archive_reference\`）。原目录已于 **2026-11-28 归档**（打包为 zip 后删除原目录）；历史快照与 P1 产物从归档包取，本仓库不再依赖旧目录。
+> 来源：`WorkingDir\ShuiHu\ShuiHu-Re\`（2026-11-27 迁入 28 个文件；2026-11-28 补迁 P0 参考脚本到 `archive_reference\`）。原目录已于 **2026-11-28 归档**（打包为 zip 后删除原目录）；历史快照与 P1 产物从归档包取，本仓库不再依赖旧目录。

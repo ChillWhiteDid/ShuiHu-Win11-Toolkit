@@ -15,14 +15,14 @@
 import struct
 import sys
 
-ROOT = r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu"
+ROOT = os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu")
 HUMAN = ROOT + r"\Data\HUMAN.HUM"
 GOODS = ROOT + r"\Data\GOODS.DAB"
 SAVES = [
-    r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu-Re\out\probe_stats.sav",
-    r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\Save\save0.sav",
-    r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\Save\save3.sav",
-    r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\Save\save6.sav",
+    os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu-Re\out\probe_stats.sav"),
+    os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Save\save0.sav"),
+    os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Save\save3.sav"),
+    os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Save\save6.sav"),
 ]
 
 

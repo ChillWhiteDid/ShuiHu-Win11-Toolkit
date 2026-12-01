@@ -1,7 +1,7 @@
 ﻿# ShuiHu PAB 主流脚本（N1）语义表
 
-> 版本 v1.0（2026-11-17）｜REA/Ghidra 12.1.4 实证｜目标 `ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318b…31787`）
-> 数据：`ShuiHu\ShuiHu\Map\*.PAB`（63 个，全量扫描）＋同名 `*.ACT`（63 个）
+> 版本 v1.0（2026-11-17）｜REA/Ghidra 12.1.4 实证｜目标 `WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318b…31787`）
+> 数据：`WorkingDir\ShuiHu\ShuiHu\Map\*.PAB`（63 个，全量扫描）＋同名 `*.ACT`（63 个）
 > 约束：只读二进制与数据；本文件是 T24 的唯一交付物。
 >
 > 证据等级：**[观察]** = 反编译/数据直接可见；**[推断]** = 由两条以上[观察]推出但无运行期验证；**[未知]** = 缺什么才能定写在该条末尾。

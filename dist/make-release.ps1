@@ -52,7 +52,7 @@ if (-not $SkipBuild) {
         if ($c) { $gcc = $c.Source }
     }
     if (-not $gcc) {
-        $sib = Join-Path $root '..\..\tools\mingw\mingw32\bin\gcc.exe'
+        $sib = Join-Path $root '..\..\..\tools\mingw\mingw32\bin\gcc.exe'
         if (Test-Path -LiteralPath $sib) { $gcc = (Resolve-Path -LiteralPath $sib).Path }
     }
     if (-not $gcc) { Fail '找不到 gcc.exe（设 SHU_GCC 或放进 PATH，见 README §0.1）' }
@@ -74,7 +74,7 @@ if (-not $SkipBuild) {
     $gccProbe = ''
     if ($env:SHU_GCC) { $gccProbe = $env:SHU_GCC }
     if (-not $gccProbe) { $gc = Get-Command gcc.exe -ErrorAction SilentlyContinue; if ($gc) { $gccProbe = $gc.Source } }
-    if (-not $gccProbe) { $sib2 = Join-Path $root '..\..\tools\mingw\mingw32\bin\gcc.exe'; if (Test-Path -LiteralPath $sib2) { $gccProbe = $sib2 } }
+    if (-not $gccProbe) { $sib2 = Join-Path $root '..\..\..\tools\mingw\mingw32\bin\gcc.exe'; if (Test-Path -LiteralPath $sib2) { $gccProbe = $sib2 } }
     if ($gccProbe) { $gccVer = ((& $gccProbe --version 2>&1 | Select-Object -First 1) + '  (from existing DLL, -SkipBuild)') }
     else { $gccVer = 'unknown (-SkipBuild)' }
 }
@@ -86,7 +86,7 @@ $dllInfo = Get-Item -LiteralPath $dll
 if ($dllInfo.Length -lt 100KB) { Fail ("DLL 体积异常: " + $dllInfo.Length + ' B') }
 Write-Host ("DLL    : $($dllInfo.FullName)  $($dllInfo.Length) B")
 
-$objdump = Join-Path $root '..\..\tools\mingw\mingw32\bin\objdump.exe'
+$objdump = Join-Path $root '..\..\..\tools\mingw\mingw32\bin\objdump.exe'
 if (Test-Path -LiteralPath $objdump) {
     $dump = (& $objdump -p $dll 2>&1 | Out-String)
     foreach ($sym in @('DllGetClassObject', 'DllCanUnloadNow')) {

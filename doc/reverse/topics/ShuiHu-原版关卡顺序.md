@@ -2,7 +2,7 @@
 
 | 项 | 值 |
 |---|---|
-| 目标文件 | `%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu_ORI\ShuiHu.EXE`（PE32/x86，SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`） |
+| 目标文件 | `%USERPROFILE%\Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu_ORI\ShuiHu.EXE`（PE32/x86，SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`） |
 | 分析工具 | REA/Ghidra 12.1.4（代码证据）+ 文件字节解析（63 个 `Map\*.PAB` 头与 EXE 关卡表；非 REA 部分已注明） |
 | 版本 | v1.0（2026-11-28） |
 | 关联文档 | `topics\ShuiHu-PAB脚本格式.md` §6.3/§8.1、`topics\自定关卡与自定人物-可行性调研.md` §2.2 |

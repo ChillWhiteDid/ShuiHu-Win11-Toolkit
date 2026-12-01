@@ -79,7 +79,7 @@
   [Environment]::SetEnvironmentVariable('SHU_GCC','C:\msys64\mingw32\bin\gcc.exe','User')  # 永久（新终端生效）
   ```
 
-`build\build-shim.bat` / `build\build-probe.bat` 的查找顺序：`%SHU_GCC%` → `PATH` 中的 `gcc.exe` → 仓库同级的 `..\..\tools\mingw\mingw32\bin\gcc.exe`（本机开发盒的遗留路径）→ 都找不到就报错退出。
+`build\build-shim.bat` / `build\build-probe.bat` 的查找顺序：`%SHU_GCC%` → `PATH` 中的 `gcc.exe` → 仓库同级的 `..\..\..\tools\mingw\mingw32\bin\gcc.exe`（本机开发盒的遗留路径）→ 都找不到就报错退出。
 （编译时脚本会把 `TMP`/`TEMP` 指到仓库内的 `out\tmp\`，不影响系统临时目录。）
 
 ### 0.2 .NET SDK 8 安装与配置（编辑器用）

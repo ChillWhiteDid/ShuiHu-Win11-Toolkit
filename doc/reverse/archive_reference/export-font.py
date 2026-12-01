@@ -32,7 +32,7 @@ SIZE_BY_NAME = {"24F": 24, "16F": 16}
 DEFAULT_DIRS = [
     os.path.join(os.path.dirname(os.path.abspath(__file__)),
                  "..", "ShuiHu", "Data"),
-    r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\Data",
+    os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Data"),
 ]
 
 

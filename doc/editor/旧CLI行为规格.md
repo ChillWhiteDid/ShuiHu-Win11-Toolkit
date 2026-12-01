@@ -1,10 +1,10 @@
 ﻿# 旧 CLI 行为规格（golden 参照实现）
 
 > 目标：为 `ShuiHuEdit.Cli`（C# / net48 重写）提供**逐字节可复刻**的行为规格。
-> 参照实现（只读）：`ShuiHu\shuihu-edit\src\cli.c`（1,058 行，本题核心）+ 被它调用的数据层。
-> 冻结二进制：`ShuiHu\shuihu-edit\bin\shuihu-edit-CLI.exe`（109,056 B，TCC 构建）、`shuihu-edit-CLI-mingw.exe`（206,148 B）。
+> 参照实现（只读）：`WorkingDir\ShuiHu\shuihu-edit\src\cli.c`（1,058 行，本题核心）+ 被它调用的数据层。
+> 冻结二进制：`WorkingDir\ShuiHu\shuihu-edit\bin\shuihu-edit-CLI.exe`（109,056 B，TCC 构建）、`shuihu-edit-CLI-mingw.exe`（206,148 B）。
 > 方案依据：`doc\编辑器重制与整合方案.md` §8.1（新旧 CLI 对同一输入必须产出同一 SHA-256）。
-> 文档版本：v1.0（2026-11-27）。所有 `cli.c:NNN` 均指 `ShuiHu\shuihu-edit\src\cli.c` 行号。
+> 文档版本：v1.0（2026-11-27）。所有 `cli.c:NNN` 均指 `WorkingDir\ShuiHu\shuihu-edit\src\cli.c` 行号。
 
 ## 0. 证据等级与取证方式
 

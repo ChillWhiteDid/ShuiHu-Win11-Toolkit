@@ -88,7 +88,7 @@ Write-Host "sandbox = $dst"
 Write-Host "csproj  = $csprojPath"
 Write-Host ""
 Write-Host "构建（沙箱，不影响真实工程）:"
-Write-Host ('  $base=''' + 'C:\Users\songw\Documents\Repository\REA\tools' + '''')
+Write-Host ('  $base=''' + '$env:USERPROFILE\Documents\Repository\REA\tools' + '''')
 Write-Host '  $env:TEMP="$base\tmp"; $env:TMP="$base\tmp"; $env:APPDATA="$base\appdata"; $env:LOCALAPPDATA="$base\localappdata"'
 Write-Host '  $env:DOTNET_CLI_HOME="$base\dotnet-home"; $env:NUGET_PACKAGES="$base\nuget-packages"; $env:PATH="$base\dotnet;$env:PATH"'
 Write-Host ('  dotnet build "' + $csprojPath + '" -c Release')

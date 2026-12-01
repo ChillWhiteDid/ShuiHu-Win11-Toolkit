@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image
 
-GAME = r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu"
+GAME = os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu")
 DATA = os.path.join(GAME, "Data")
 
 def load_grp(name):
@@ -131,7 +131,7 @@ for y in range(h):
                 px = get_tile(uent, ub, lt - base if base == 1 else lt, "u")
                 if px is not None: draw(canvas, px, sx, sy)
 
-out = r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu-Re\out\render-N03-base%d.png" % base
+out = os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu-Re\out\render-N03-base%d.png") % base
 Image.fromarray(canvas).save(out)
 print("saved", out)
 # 统计透明/黑像素比例

@@ -1,7 +1,7 @@
 # ShuiHu 数值与升级（段倍率 / 升级经验 / 状态图标坐标）
 
 - 任务：task-22（T22 收口段倍率 / 升级经验 / 状态图标）
-- 目标：`ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318b…b31787`），数据 `Data\HUMAN.HUM` / `Data\MAN.LIB` / `Data\PANEL.LIB` / `Data\HEAD.LIB`
+- 目标：`WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318b…b31787`），数据 `Data\HUMAN.HUM` / `Data\MAN.LIB` / `Data\PANEL.LIB` / `Data\HEAD.LIB`
 - 方法：REA（Ghidra 12.1.4）反编译 + 数据表实测交叉验证；全库偏移扫描用 `REA\tools\mingw\mingw32\bin\objdump.exe -d -M intel`（**非 REA**，89,164 行）
 - 分级：`[观察]` = 汇编/反编译或数据直接可见；`[推断]` = 由多处观察合成；`[未知]` = 缺证据
 - 只维护这一份；与既有报告冲突处在 §6 单列

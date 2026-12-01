@@ -1,6 +1,6 @@
 ﻿# archive_reference —— 历史参考实现（迁自 `ShuiHu-Re`）
 
-本目录是 2026-11-28 从 `ShuiHu\ShuiHu-Re\` **P0 增补迁移**过来的历史参考脚本/解码器/草图，
+本目录是 2026-11-28 从 `WorkingDir\ShuiHu\ShuiHu-Re\` **P0 增补迁移**过来的历史参考脚本/解码器/草图，
 用于让 `doc\reverse\` 里的报告与专题（以及 `doccheck` 之类的文档工具）在旧目录归档后仍有可查的参考实现。
 
 ## 规则
@@ -38,7 +38,7 @@
 
 ## 来源与归档状态
 
-- 来源：`%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu-Re\`（迁移前 211 文件 / 33.00 MiB）。
+- 来源：`%USERPROFILE%\Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu-Re\`（迁移前 211 文件 / 33.00 MiB）。
 - 2026-11-28：三项目压缩归档已执行；原 `ShuiHu-Re` 目录已打包并删除。
 - 原 `ShuiHu-Re` 目录已于 2026-11-28 归档并删除；**本目录是脚本/参考物的工作副本**，不需要再回旧目录找这些文件。
 

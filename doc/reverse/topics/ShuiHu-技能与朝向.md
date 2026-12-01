@@ -1,6 +1,6 @@
 # ShuiHu 技能子项 / 朝向 / 动作块 —— 逆向定案
 
-> 目标：`ShuiHu\ShuiHu\ShuiHu.org`（PE32 x86，SHA-256 `f892318b…b31787`）
+> 目标：`WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（PE32 x86，SHA-256 `f892318b…b31787`）
 > 工具：REA / Ghidra 12.1.4（`analyze_function` / `procedure_pseudo_code` / `search_bytes` / `read_bytes` / `xrefs`）；
 > 数据文件用 Python 只读解析；两处 Python 解不出的指令用 `REA\tools\mingw\mingw32\bin\objdump.exe`（**非 REA**，已在文中标注）。
 > 约定：地址一律 **VA**；本程序 `.text`/`.rdata` 的 RVA 恰等于文件偏移（VA = 文件偏移 + `0x400000`）。

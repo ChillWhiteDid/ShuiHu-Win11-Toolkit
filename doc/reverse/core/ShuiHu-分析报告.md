@@ -7,10 +7,10 @@
 |---|---|
 | 版本 | v3.24 |
 | 日期 | 2026-11-23 |
-| 分析工具 | REA 6.8.0（内置静态 provider）+ PowerShell 原始字节解析 + `ShuiHu\ShuiHu-Re\` 解析脚本 |
+| 分析工具 | REA 6.8.0（内置静态 provider）+ PowerShell 原始字节解析 + `WorkingDir\ShuiHu\ShuiHu-Re\` 解析脚本 |
 | 原生引擎 | **Ghidra 12.1.4 + JDK 21 + IDA 9.4 SP1 headless（`ida-pro-mcp 2.0.0 @ 13e480cb`）已安装并验证**（阶段 A 未使用；阶段 B 可用；v3.24 起 IDA headless 可用） |
-| 目标 | `%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu\` |
-| 产物目录 | `%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu-Re\`（报告与全部脚本/CSV 同目录） |
+| 目标 | `%USERPROFILE%\Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\` |
+| 产物目录 | `%USERPROFILE%\Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu-Re\`（报告与全部脚本/CSV 同目录） |
 | 报告状态 | **数据层 5/5 + 代码层收官 + 存档编辑器可写（v3.2 实装）**：容器/地图/HUMAN/GOODS/PAB/战斗/存档序列化均已脚本化或实机验证；**U12 已于 v3.14 全部定名，U20 于 v3.16 实机闭环**；**代码层最后三组「已定位未展开」函数已于 v3.17 补全（§4.85）**；**U29 残余「输入分派点」已于 v3.18 定位（§4.86）**；**U9 残余「对称表语义」已于 v3.19 数值拟合 + 实机双证（加色混合 LUT，§4.54）**；**U10 已否证结案，U14 静态结案**（v3.10–v3.19）；**v3.24 增补双引擎清点（§0.1/§2.x/§2.y）** |
 
 > **v1.2 前提变更**：v1.0 写作时"无原生引擎"的前提已失效（Ghidra 已装）。本次已复现 v1.0 的两项核心事实（SHA-256 与 22 字节补丁），结论未变。
@@ -625,7 +625,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\parse-shuihu.ps1
 
 ### 4.11 地图四件套实测（63 组）[观察]
 
-`Map\` 下 63 组 × 4 文件 = 252 个。v1.3 用 `ShuiHu\ShuiHu-Re\map-fmt.ps1` + `parse-map.ps1`（[非 REA]，原始字节解析）
+`Map\` 下 63 组 × 4 文件 = 252 个。v1.3 用 `WorkingDir\ShuiHu\ShuiHu-Re\map-fmt.ps1` + `parse-map.ps1`（[非 REA]，原始字节解析）
 逐字节复现结构，并用 REA `inspect_byte_entropy` 对 `N01.MAP` 取证（SHA-256 `a6b6c92a27a5a568…`，熵 **2.2301**，6 块 → 未压缩）。
 
 #### 4.11.1 `MAP`（棋盘）
@@ -1643,7 +1643,7 @@ Ghidra 把 EDI 推成 `short*`，才让 `[EDI+0x3A]` 显示成 `psVar2[0x1d]`。
 
 ### 4.24 参考修改器与存档差分（v1.15）[观察]
 
-社区有一份别人写的存档编辑器 `ShuiHu\ShuiHu\水浒传之梁山好汉修改器\水浒修改器.exe`（387,584 B，2020-03-10，
+社区有一份别人写的存档编辑器 `WorkingDir\ShuiHu\ShuiHu\水浒传之梁山好汉修改器\水浒修改器.exe`（387,584 B，2020-03-10，
 SHA-256 `DAC1D080BF41B4941863BDEA5F4AA15C455FEFE42DB026CD5D3682F0EF7FB542`）。
 
 **它不可静态读** [观察]：
@@ -5561,7 +5561,7 @@ v1.3 新增 `demo-patch-map.ps1`：把 `N01.MAP` 栅格 (0,0) 的 `tileId` `0x1D
 
 > 本表按**当前状态**维护：历史任务清单已并入 §11 变更记录，未解项细节见 §9。
 > 上一版（v1.3 起的 13 项任务表）中 7、9、11、12、13 均已解决，其状态不再重复维护。
-> **Win11 重实现规格**另见 `ShuiHu\ShuiHu-Re\ShuiHu-Win11-重实现规格.md`（v1.0，2026-11-16；R1 路线 = 4:3 640×480 @2× → 1280×960 固定窗口；渲染/动画/战斗/输入拾取/音频/**关卡流程**六条链路已定性）：该文档是「重写引擎」的规格与待挖清单，对本报告单向依赖（事实冲突以本报告为准）。
+> **Win11 重实现规格**另见 `WorkingDir\ShuiHu\ShuiHu-Re\ShuiHu-Win11-重实现规格.md`（v1.0，2026-11-16；R1 路线 = 4:3 640×480 @2× → 1280×960 固定窗口；渲染/动画/战斗/输入拾取/音频/**关卡流程**六条链路已定性）：该文档是「重写引擎」的规格与待挖清单，对本报告单向依赖（事实冲突以本报告为准）。
 
 ### 8.1 已完成（不再跟踪）
 
@@ -5679,7 +5679,7 @@ inspect_byte_entropy   path=...\ShuiHu\ShuiHu\Map\N01.MAP  detail=summary  block
 
 1. 加载 skill `rea-skill`（通用协议）→ 加载 skill `reverse-engineer-anything`；需要写/更新报告时用 `rea-make-report`（用户触发）
 2. `inspect_analysis_settings` 确认 REA 在线（**不要**用 `binary_session`，一次吐 30 KB）
-3. 先跑两遍回归：`ShuiHu\ShuiHu-Re\parse-shuihu.ps1`（容器四类）+ `ShuiHu\ShuiHu-Re\parse-map.ps1`（地图四件套/ATT/角色表），
+3. 先跑两遍回归：`WorkingDir\ShuiHu\ShuiHu-Re\parse-shuihu.ps1`（容器四类）+ `WorkingDir\ShuiHu\ShuiHu-Re\parse-map.ps1`（地图四件套/ATT/角色表），
    两脚本都会打印闭合校验，任何一行违例数 ≠ 0 就说明数据或解析器被改动过；**末尾会自动跑 `doccheck.ps1 -Deep`**（报告结构体检，非致命）——
    同样的钩子也挂在 `demo-patch-*.ps1` 与 `export-images.ps1` 末尾，共 **5 个**脚本
 4. 以第 9 节「未解问题」为查询清单：**当前 U12/U14/U20 均已结案，无未解项**；U20 方向偏移于 v3.13 实机结案、`+0x18/+0x1A` 于 v3.15 代码定案（§4.34.3 / §4.34.5 / §4.68 / §4.84）
@@ -5689,39 +5689,39 @@ inspect_byte_entropy   path=...\ShuiHu\ShuiHu\Map\N01.MAP  detail=summary  block
 
 ### 10.4 阶段 A 脚本与产物
 
-> **目录约定（v1.5 起）**：报告与全部脚本、CSV 都在 `ShuiHu\ShuiHu-Re\`，同一目录，无副本。
+> **目录约定（v1.5 起）**：报告与全部脚本、CSV 都在 `WorkingDir\ShuiHu\ShuiHu-Re\`，同一目录，无副本。
 
 | 路径 | 用途 |
 |---|---|
-| `ShuiHu\ShuiHu-Re\shuihu-fmt.ps1` | 格式库：`Get-GoodsRecords` / `Get-GrpEntries` / `Get-IndexedContainer` |
-| `ShuiHu\ShuiHu-Re\parse-shuihu.ps1` | 驱动：解析 GOODS / GRP / LIB / PIC，导出 CSV、打印闭合校验 |
-| `ShuiHu\ShuiHu-Re\demo-patch-goods.ps1` | **回写验证（数值）**：改第 0 条攻击力 7→99，确认重解析可读 |
-| `ShuiHu\ShuiHu-Re\map-fmt.ps1` | **v1.3 格式库**：`Get-MapFile` / `Get-ScriptFile` / `Get-ActFile` / `Get-AttFile` / `Get-HumanFile` / `Test-DefaultTbl` |
-| `ShuiHu\ShuiHu-Re\parse-map.ps1` | **v1.3 驱动**：解析 63 组四件套 + ATT + HUMAN.HUM + DEFAULT.TBL，导出 CSV、打印闭合校验 |
-| `ShuiHu\ShuiHu-Re\demo-patch-map.ps1` | **v1.3 回写验证（地图）**：`N01.MAP` 格 (0,0) `0x1D→0x1E`，仅 1 字节变化 |
-| `ShuiHu\ShuiHu-Re\image-fmt.ps1` | **v1.7 解码库**：`Read-Palette` / `Decode-Entry`（flag 0/1/2 三种编码）/ `Save-IndexedPng` |
-| `ShuiHu\ShuiHu-Re\export-images.ps1` | **v1.7 出图**：解 LIB/PIC/GRP 条目 → PNG（已验证 HEAD/OBJECT/MAN/UPPER/GROUND 各一条） |
-| `ShuiHu\ShuiHu-Re\out\head-000.png` 等 | **v1.7**：`head-000.png`(140×195 人物立绘)、`object-000.png`(27×27 手套)、`man-000.png`(28×69 小人)、`upper-000.png`/`ground-000.png`(90×46 菱形图块) |
+| `WorkingDir\ShuiHu\ShuiHu-Re\shuihu-fmt.ps1` | 格式库：`Get-GoodsRecords` / `Get-GrpEntries` / `Get-IndexedContainer` |
+| `WorkingDir\ShuiHu\ShuiHu-Re\parse-shuihu.ps1` | 驱动：解析 GOODS / GRP / LIB / PIC，导出 CSV、打印闭合校验 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\demo-patch-goods.ps1` | **回写验证（数值）**：改第 0 条攻击力 7→99，确认重解析可读 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\map-fmt.ps1` | **v1.3 格式库**：`Get-MapFile` / `Get-ScriptFile` / `Get-ActFile` / `Get-AttFile` / `Get-HumanFile` / `Test-DefaultTbl` |
+| `WorkingDir\ShuiHu\ShuiHu-Re\parse-map.ps1` | **v1.3 驱动**：解析 63 组四件套 + ATT + HUMAN.HUM + DEFAULT.TBL，导出 CSV、打印闭合校验 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\demo-patch-map.ps1` | **v1.3 回写验证（地图）**：`N01.MAP` 格 (0,0) `0x1D→0x1E`，仅 1 字节变化 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\image-fmt.ps1` | **v1.7 解码库**：`Read-Palette` / `Decode-Entry`（flag 0/1/2 三种编码）/ `Save-IndexedPng` |
+| `WorkingDir\ShuiHu\ShuiHu-Re\export-images.ps1` | **v1.7 出图**：解 LIB/PIC/GRP 条目 → PNG（已验证 HEAD/OBJECT/MAN/UPPER/GROUND 各一条） |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\head-000.png` 等 | **v1.7**：`head-000.png`(140×195 人物立绘)、`object-000.png`(27×27 手套)、`man-000.png`(28×69 小人)、`upper-000.png`/`ground-000.png`(90×46 菱形图块) |
 | `tools\upx\upx-4.2.4-win64\upx.exe` | **v1.16**：UPX 4.2.4（经用户授权下载），用于给参考修改器脱壳 |
-| `_trash\20261114-1714\`（`A3-第三方副本\` / `B2-脱壳副本\`）| **v1.16**：参考修改器的原样副本（387,584 B）与脱壳版（901,120 B）；目录清理时移入回收站（**原件仍在** `ShuiHu\水浒传之梁山好汉修改器\水浒修改器.exe`）|
-| `ShuiHu\ShuiHu\水浒传之梁山好汉修改器\save*_bk.sav` / `save*_slot2.sav` | **v1.17–1.20**：差分标定用的改前/改后存档（用户用参考修改器生成，**原位保留在游戏目录，勿移动**） |
-| `ShuiHu\ShuiHu\水浒传之梁山好汉修改器\save6.png` / `save9.png` / `save9_下拉框.png` | **v1.18–1.20**：修改器界面截图，用于字段标定（等级/五属性/装备/物品/人物列表） |
+| `_trash\20261114-1714\`（`A3-第三方副本\` / `B2-脱壳副本\`）| **v1.16**：参考修改器的原样副本（387,584 B）与脱壳版（901,120 B）；目录清理时移入回收站（**原件仍在** `WorkingDir\ShuiHu\水浒传之梁山好汉修改器\水浒修改器.exe`）|
+| `WorkingDir\ShuiHu\ShuiHu\水浒传之梁山好汉修改器\save*_bk.sav` / `save*_slot2.sav` | **v1.17–1.20**：差分标定用的改前/改后存档（用户用参考修改器生成，**原位保留在游戏目录，勿移动**） |
+| `WorkingDir\ShuiHu\ShuiHu\水浒传之梁山好汉修改器\save6.png` / `save9.png` / `save9_下拉框.png` | **v1.18–1.20**：修改器界面截图，用于字段标定（等级/五属性/装备/物品/人物列表） |
 
-| `ShuiHu\ShuiHu\水浒传之梁山好汉修改器\必杀技\` 与 `必杀技2\` | **v1.28–1.32**：隐藏必杀技学习前后的存档配对 + 游戏内面板截图（6,515 B / 14,629 B 各一对） |
-| `ShuiHu\ShuiHu-Re\out\probe_skill*.sav` | **v1.28–1.32**：7 个最小改动探针（单字段 / 二分 / 单字节），用于定位隐藏技开关 |
-| `ShuiHu\ShuiHu-Re\out\probe_stats.sav` | **v1.26**：五属性探针（+8..+16 设为 111/122/133/144/155），用于属性定名 |
-| `ShuiHu\ShuiHu-Re\out\goods-{dat,dab,big}.csv` | 200 条道具记录（含名称/描述/攻击力/数值区十六进制） |
-| `ShuiHu\ShuiHu-Re\out\grp-{upper,ground,grid}.csv` | GRP 条目表（偏移/尺寸/长度） |
-| `ShuiHu\ShuiHu-Re\out\{man,effect,panel,head,object}-entries.csv` | LIB/PIC 条目表 |
-| `ShuiHu\ShuiHu-Re\out\{man,effect,panel}-ranges.csv` | LIB 的 8 B 区间表 |
-| `ShuiHu\ShuiHu-Re\out\map-summary.csv` | **v1.3**：63 张 MAP 的 w/h/条数/尾段/空单元率/tileId 值域 |
-| `ShuiHu\ShuiHu-Re\out\map-grid-{n01,train1}.csv` | **v1.3**：两张代表图的栅格逐格导出（Index/Row/Col/Tile/F1/F2） |
-| `ShuiHu\ShuiHu-Re\out\act-summary.csv` | **v1.3**：63 个 ACT 的头/条数/闭合标志/坐标上限 |
-| `ShuiHu\ShuiHu-Re\out\act-n01-records.csv` | **v1.3**：`N01.ACT` 26 条记录的 19 个字段 |
-| `ShuiHu\ShuiHu-Re\out\script-summary.csv` | **v1.3**：126 个 PAB/PAS 的编码/字节 3/文本串数/首条文本 |
-| `ShuiHu\ShuiHu-Re\out\att-summary.csv` | **v1.3**：两个 ATT 的魔数/`0xFF`/`0x00` 计数 |
-| `ShuiHu\ShuiHu-Re\out\human-summary.csv` / `default-tbl-summary.csv` | **v1.3**：`HUMAN.HUM` 头字段；`DEFAULT.TBL` 对称性 |
-| `ShuiHu\ShuiHu-Re\out\N01.PATCHED.MAP` | **v1.3**：地图回写副本（用于 diff 验证） |
+| `WorkingDir\ShuiHu\ShuiHu\水浒传之梁山好汉修改器\必杀技\` 与 `必杀技2\` | **v1.28–1.32**：隐藏必杀技学习前后的存档配对 + 游戏内面板截图（6,515 B / 14,629 B 各一对） |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\probe_skill*.sav` | **v1.28–1.32**：7 个最小改动探针（单字段 / 二分 / 单字节），用于定位隐藏技开关 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\probe_stats.sav` | **v1.26**：五属性探针（+8..+16 设为 111/122/133/144/155），用于属性定名 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\goods-{dat,dab,big}.csv` | 200 条道具记录（含名称/描述/攻击力/数值区十六进制） |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\grp-{upper,ground,grid}.csv` | GRP 条目表（偏移/尺寸/长度） |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\{man,effect,panel,head,object}-entries.csv` | LIB/PIC 条目表 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\{man,effect,panel}-ranges.csv` | LIB 的 8 B 区间表 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\map-summary.csv` | **v1.3**：63 张 MAP 的 w/h/条数/尾段/空单元率/tileId 值域 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\map-grid-{n01,train1}.csv` | **v1.3**：两张代表图的栅格逐格导出（Index/Row/Col/Tile/F1/F2） |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\act-summary.csv` | **v1.3**：63 个 ACT 的头/条数/闭合标志/坐标上限 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\act-n01-records.csv` | **v1.3**：`N01.ACT` 26 条记录的 19 个字段 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\script-summary.csv` | **v1.3**：126 个 PAB/PAS 的编码/字节 3/文本串数/首条文本 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\att-summary.csv` | **v1.3**：两个 ATT 的魔数/`0xFF`/`0x00` 计数 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\human-summary.csv` / `default-tbl-summary.csv` | **v1.3**：`HUMAN.HUM` 头字段；`DEFAULT.TBL` 对称性 |
+| `WorkingDir\ShuiHu\ShuiHu-Re\out\N01.PATCHED.MAP` | **v1.3**：地图回写副本（用于 diff 验证） |
 
 > **目录盘点**：本目录的完整文件清单、用途分类与清理记录见 `目录盘点与清理建议.md`
 > （2026-11-14 执行 A/B 档，冗余件移入 `_trash\20261114-1714\`；C 档可重算产物保留）。
@@ -5739,9 +5739,9 @@ inspect_byte_entropy   path=...\ShuiHu\ShuiHu\Map\N01.MAP  detail=summary  block
 | v1.0 | 2026-11-09 | 首版：身份、InMM 补丁分析、数据资产、容器假设、路线与未解问题 |
 | v1.1 | 2026-11-09 | 修正热点地址为 **VA**（原为 RVA，漏加 ImageBase `0x400000`）；节表列名改为「节起始 RVA」 |
 | v1.2 | 2026-11-09 | 分支 B 接手：复现 SHA-256 与 22 字节补丁；阶段 A 完成 —— 新增 4.9 节（GOODS/GRP/PIC/LIB 四类容器实测布局、双闭合校验）；新增 4.10 节（Ghidra 实证加载链 `FUN_004126a0`，四个加载函数与四类容器一一对应）；更正 4.2 的 GRP 内嵌文本假设；结案 U1/U2/U6；新增 U11–U14；新增 10.4 脚本与产物清单；标注 Ghidra 已装 |
-| v1.3 | 2026-11-09 | 分支 B 续写（仍限阶段 A，未开 Ghidra、未运行目标）：复跑 `parse-shuihu.ps1` 全部闭合无误；新增 4.11（地图四件套：MAP `9+5n`、ACT `11+38n`、**PAB≡PAS 为 Big5/GBK 双编码**，63/63 闭合）、4.12（`*.ATT` 2048 B 双值表）、4.13（`DEFAULT.TBL` 为 256×256 全对称表；`HUMAN.HUM` 仅解头）；结案 U4/U5，U7/U9 转部分；新增 U15–U19；新增 `map-fmt.ps1`/`parse-map.ps1`/`demo-patch-map.ps1` 与 8 个 CSV；更正产物目录名为 `ShuiHu\ShuiHu-Re\`；MAP 回写验证通过（1 字节） |
+| v1.3 | 2026-11-09 | 分支 B 续写（仍限阶段 A，未开 Ghidra、未运行目标）：复跑 `parse-shuihu.ps1` 全部闭合无误；新增 4.11（地图四件套：MAP `9+5n`、ACT `11+38n`、**PAB≡PAS 为 Big5/GBK 双编码**，63/63 闭合）、4.12（`*.ATT` 2048 B 双值表）、4.13（`DEFAULT.TBL` 为 256×256 全对称表；`HUMAN.HUM` 仅解头）；结案 U4/U5，U7/U9 转部分；新增 U15–U19；新增 `map-fmt.ps1`/`parse-map.ps1`/`demo-patch-map.ps1` 与 8 个 CSV；更正产物目录名为 `WorkingDir\ShuiHu\ShuiHu-Re\`；MAP 回写验证通过（1 字节） |
 | v1.4 | 2026-11-10 | 合并独立盲测成果：§4.14 `MAP` 栈链（`flags&0x02`，记录数=`w×h`+栈，U15 结案）、§4.15 `HUMAN.HUM` 记录结构（`13+72×51+Σn×58=21,201`，U16 结案）、§4.16 `LIB` 完整闭合式（含尾部 `(B+C)×8` 项）；来源为独立盲测轮次（档案已清理） |
-| v1.5 | 2026-11-10 | 报告迁入 `ShuiHu\ShuiHu-Re\`（与产物同目录）；全文 `ShuiHu-Re1` 路径引用改为 `ShuiHu-Re`（28 处）；盲测档案已清理，来源注改为「独立盲测轮次」 |
+| v1.5 | 2026-11-10 | 报告迁入 `WorkingDir\ShuiHu\ShuiHu-Re\`（与产物同目录）；全文 `ShuiHu-Re1` 路径引用改为 `ShuiHu-Re`（28 处）；盲测档案已清理，来源注改为「独立盲测轮次」 |
 | v1.6 | 2026-11-10 | **更正 v1.4 的 §4.16 段序错误**：19 B 索引表确在文件末尾（首偏移 15、链零断裂、末条终点 = `u32@11`），8 B 区在它**之前**；解出 `u32@+7` = 两个 u16 计数 `(C<<16)\|B`（结案 U11），并发现 C 子表是 4 字节 ASCII 标签而非 id 区间（U13 转"已定位原因"）；新增 `MAN.LIB` 熵 6.6704 证据（U3 补充）；清理 v1.5 改名遗留的自指路径说明 |
 | v1.7 | 2026-11-10 | **阶段 B 定点反编译**（Ghidra 12.1.4，`ShuiHu.org`）：反编译 5 个函数，新增 §4.17 —— GOODS 加载器（`0xB`/`0xC6`）、GRP 加载器（`0x8B`/`u32@7`/`0x14`）、LIB 加载器（`0xF`/`B×8`/`C×8`/`0x13`）与两个 RLE 行推进函数全部与阶段 A 互证；**结案 U3**（8bpp + flag 0/1/2 两种 RLE，行对齐），U14 转部分；新增 `image-fmt.ps1`/`export-images.ps1` 与 5 张 PNG 端到端验证；阶段 B 验收达成 |
 | v1.8 | 2026-11-10 | **U12（GOODS 数值字段）**：新增 §4.18 —— 用「描述文本 ↔ 记录字节」全样本相关性定出 `+76` 攻击（78/78，防御类全 0）、`+84` 防御（56/56，攻击类全 0）、`+104` 移动、`+114` 体力、`+116` 气力；更正 `+0`/`+1` 为子类型/大类两个单字节；解出 `+146..+197` 为两张 13×u16「链」表（固定序列 `S` 的循环后缀，起点随 id 推进），并由 `FUN_00414a40` 反编译佐证其按槽位匹配；说明「可提升」不落在数值区 |
@@ -5784,7 +5784,7 @@ inspect_byte_entropy   path=...\ShuiHu\ShuiHu\Map\N01.MAP  detail=summary  block
 | v1.45 | 2026-11-11 | **装备叠加表实机验证**（§4.20.3 补充）：单变量实验确认 `+0x60`→`unit+0x4E`=敏捷、`+0x64`→`unit+0x50`=必殺、`+0x6E`→最大体力、`+0x70`→最大气力；三项"战斗属性"定名为命中/敏捷/必殺。`+76`（攻击）表现异常（68→255 饱和）登记为 **U26** |
 | v1.46 | 2026-11-11 | **新增 §4.20.5：装备加成的两层管道**——`FUN_004093F0` 在装备时把 GOODS `+76/+82/+84/+90` 复制进槽 `+2/+4/+6/+8`；`FUN_00408540` 每回合把槽 `+2/+6` 累加到面板攻击/防御，其余六项直接读 GOODS。**面板值存盘、读档不重算**（实测 255→68→69）。修正 §4.20.3 旧结论；**结案 U21、U26** |
 | v1.47 | 2026-11-11 | **§4.20.5 定案：槽缓存是"道具获得时的快照"**——REA 调用链确认 `FUN_004093F0` 是唯一写槽位 id 的函数，调用方只有拾取（`FUN_00417F30`）、单位初始化（`FUN_004047B0`）、战场生成（`FUN_00403250`）；卸下（`FUN_00407BE0`）只清 id。故改 `GOODS` 的 `+76/+84` 对已持有道具无效，道具在背包/装备栏间搬移时缓存随记录走。实测印证（GOODS 攻击=33 而面板仍 +1；敏捷/必殺 随新文件变 0）| 
-| v1.48 | 2026-11-11 | **新增 §13 Win98 测试镜像**：实测 `windows98.img` 为 MBR + FAT16（LBA 63、512/64、2 FAT、65,510 簇、32 KiB 簇），基线 25,749 已用 / 39,761 空闲、0 丢簇/交叉链；记录 `C:\SH` / `C:\SH\SAVE` / `C:\SH\DATA` / `C:\RELEASE` 布局；新增离线读写工具 `ShuiHu\shuihu-edit\tools\imgfs.py` + `tools\vmtest.ps1`，M1 原位替换只写数据簇 + 32 B 目录项、FAT 不变，黑名单保护 `/WINDOWS`、`/PROGRAM FILES` 与根系统文件；克隆镜像 42 项自动断言通过；真实镜像首轮写入完成（GUI 86,528 B、save9 必杀 99，FAT 不变，备份 SHA-256 `9DE73832…`；游戏内验证完成：必殺 99） |
+| v1.48 | 2026-11-11 | **新增 §13 Win98 测试镜像**：实测 `windows98.img` 为 MBR + FAT16（LBA 63、512/64、2 FAT、65,510 簇、32 KiB 簇），基线 25,749 已用 / 39,761 空闲、0 丢簇/交叉链；记录 `C:\SH` / `C:\SH\SAVE` / `C:\SH\DATA` / `C:\RELEASE` 布局；新增离线读写工具 `WorkingDir\ShuiHu\shuihu-edit\tools\imgfs.py` + `tools\vmtest.ps1`，M1 原位替换只写数据簇 + 32 B 目录项、FAT 不变，黑名单保护 `/WINDOWS`、`/PROGRAM FILES` 与根系统文件；克隆镜像 42 项自动断言通过；真实镜像首轮写入完成（GUI 86,528 B、save9 必杀 99，FAT 不变，备份 SHA-256 `9DE73832…`；游戏内验证完成：必殺 99） |
 | v1.48b | 2026-11-11 | **新增 4.20.6 端到端验证**：Win98 实机两次探针证明「面板攻击 = 基础 + Sigma槽缓存」——只改 rel+8 时 168 / 卸下 68 / 装回 75；再把槽0 缓存改 132 后重算得 **200**（68+132）。确认槽缓存是唯一可靠控制点，工具已支持（GUI「装备加成」、CLI `-cache`）| 
 | v1.49 | 2026-11-11 | **4.20.6 补「实验三：存档持久化」**：游戏内装卸把面板变成 200 后存档，离线核对 `rel+8 = 200`、槽0 缓存仍 **132**（未被装备/存档改写）；给定可复现操作序列（`-cache` → 推镜像 → 游戏装卸 → 存档）。同时修正 4.20.5/4.20.6 的章节错位 |
 | v1.50 | 2026-11-11 | **新增 4.20.7**：工具只写槽位 id 不写缓存 → 装了装备攻击力不变（青絲手套 `+0`=2 而 `+2`=0，重算 68+0=68）。修正为换道具时按 GOODS 重填 4 个缓存，并在取不到 GOODS 时清零。该现象反过来印证 4.20.5「缓存独立存储、只在获得时写入」| 
@@ -5895,7 +5895,7 @@ inspect_byte_entropy   path=...\ShuiHu\ShuiHu\Map\N01.MAP  detail=summary  block
 
 | 项 | 实测 |
 |---|---|
-| 镜像 | `ShuiHu\shuihu-edit\.exclude\ShuiHu_Dosbox_win98\windows98.img`，2,146,959,872 B |
+| 镜像 | `WorkingDir\ShuiHu\shuihu-edit\.exclude\ShuiHu_Dosbox_win98\windows98.img`，2,146,959,872 B |
 | 分区 | MBR；分区 1 类型 `0x06`（FAT16），LBA 63 起，4,193,217 扇区，偏移 32,256 |
 | BPB | 512 B/扇区、64 扇区/簇（32 KiB）、1 保留、2 FAT、512 根目录项、65,510 簇 |
 | FAT | FAT0 ≡ FAT1；25,749 已用 / 39,761 空闲（1,242 MB）；0 丢簇、0 交叉链、0 尺寸越界；223 目录 |
@@ -5918,10 +5918,10 @@ inspect_byte_entropy   path=...\ShuiHu\ShuiHu\Map\N01.MAP  detail=summary  block
 | 文件 | 作用 |
 |---|---|
 | `REA\tools\fat16img\fat16img.py` | 通用核心：FAT16 读取 / 原位替换 / 分配 / 删除 / `check` / `backup` / `rollback`；`--protect-preset` |
-| `ShuiHu\shuihu-edit\tools\imgfs.py` | ShuiHu shim：补默认镜像 + `--protect-preset win9x`，转发到通用核心（实时核心优先，缺失时回退 `_vendor`） |
-| `ShuiHu\shuihu-edit\tools\_vendor\fat16img\` | 核心快照 + `presets\win9x.json`，让 `shuihu-edit` 单独 clone 也能运行；`doctor.ps1` 校验两份 SHA-256 一致 |
-| `ShuiHu\shuihu-edit\tools\vmtest.ps1` | ShuiHu 适配器：`doctor/status/ls/pull/push/sync-release/pull-saves/probe/backup/restore/check/clone/rollback` |
-| `ShuiHu\shuihu-edit\tools\imgfs-test.ps1` | 克隆镜像上的自动断言（全样本 42 项；当前 41/0） |
+| `WorkingDir\ShuiHu\shuihu-edit\tools\imgfs.py` | ShuiHu shim：补默认镜像 + `--protect-preset win9x`，转发到通用核心（实时核心优先，缺失时回退 `_vendor`） |
+| `WorkingDir\ShuiHu\shuihu-edit\tools\_vendor\fat16img\` | 核心快照 + `presets\win9x.json`，让 `shuihu-edit` 单独 clone 也能运行；`doctor.ps1` 校验两份 SHA-256 一致 |
+| `WorkingDir\ShuiHu\shuihu-edit\tools\vmtest.ps1` | ShuiHu 适配器：`doctor/status/ls/pull/push/sync-release/pull-saves/probe/backup/restore/check/clone/rollback` |
+| `WorkingDir\ShuiHu\shuihu-edit\tools\imgfs-test.ps1` | 克隆镜像上的自动断言（全样本 42 项；当前 41/0） |
 
 写策略：
 
@@ -5933,7 +5933,7 @@ inspect_byte_entropy   path=...\ShuiHu\ShuiHu\Map\N01.MAP  detail=summary  block
 ### 13.4 验证 [观察]
 
 - 克隆镜像自动断言全样本 42 项通过；当前克隆 `save9` 为探针时 41/0（跳过“已知锚点 28C7”一项）。覆盖：基线 check、原位写 FAT 不变、回读、journal 回滚、占用拒绝、黑名单 5 例、受保护文件可读、M2 新建/删除、40 KB 重分配、`sync-release`、`clone` 配置。
-- 真实镜像（2026-11-12 10:46 同步 v2.1 后）：`/RELEASE/shuihu-edit-GUI.exe` 109,056 B，SHA-256 `0E87EDDF…`，与宿主 `release\` 逐字节相同；同时推进 `说明.txt` 4,222 B；`shuihu-edit.ini` 27 B 未覆盖（保留目录记忆）。首轮写入（86,528 B 构建）时 `save9` 探针 **必殺 99**（原 64）已由游戏内截图确认（`ShuiHu\ShuiHu-Re\out\probe_crit99_20261111.png`，SHA-256 `689C8624…`，656×548）；退出后回读 `save9` 哈希不变，游戏未改写。
+- 真实镜像（2026-11-12 10:46 同步 v2.1 后）：`/RELEASE/shuihu-edit-GUI.exe` 109,056 B，SHA-256 `0E87EDDF…`，与宿主 `release\` 逐字节相同；同时推进 `说明.txt` 4,222 B；`shuihu-edit.ini` 27 B 未覆盖（保留目录记忆）。首轮写入（86,528 B 构建）时 `save9` 探针 **必殺 99**（原 64）已由游戏内截图确认（`WorkingDir\ShuiHu\ShuiHu-Re\out\probe_crit99_20261111.png`，SHA-256 `689C8624…`，656×548）；退出后回读 `save9` 哈希不变，游戏未改写。
 - 当前镜像（2026-11-12 10:46 v2.1 同步后）：`check` 39,711 空闲 / 25,799 已用、0 丢簇/交叉链；活动 `/SH/SAVE` 有 save0..save4（用户后续游戏）与 `backup_save`；`/SH/SAVE_BK` 保留原备份（save0..8 原档、save9 探针、编辑器备份）；原版 `save9` 在 `backup\windows98-20261111-202214.img` / 宿主 `水浒修改器\save9_bk.sav`（`save9.sav.before.sav` 已随 `bin\test` 清理）。
 - 工具链：通用核心 `REA\tools\fat16img\fat16img.py`；仓库内快照 `tools\_vendor\fat16img\`（shim 在找不到实时核心时回退，保证单独 clone 可用）；ShuiHu `tools\imgfs.py` shim + `tools\vmtest.ps1` 适配器；旧命令/测试继续可用。
 

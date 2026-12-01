@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 目标 | `%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`，311,296 B） |
+| 目标 | `%USERPROFILE%\Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`，311,296 B） |
 | 方法 | REA（`mcp__rea__open_binary` + Ghidra 12.1.4，反编译/反汇编/调用者/内存搜索）；`REA\tools\mingw\mingw32\bin\objdump.exe -d -M intel`（**非 REA**）做全库指令级交叉检索 |
 | 日期 | 2026-11-17 |
 | 覆盖 | 任务 book 的 4 问：① PAB 条件阵营过滤 ② 反击 `FUN_00407720` 结算 ③ 寻路与单位障碍 ④ `skill+0x0A` 状态附加 |

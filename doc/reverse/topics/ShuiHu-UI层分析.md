@@ -1,7 +1,7 @@
 ﻿# ShuiHu 战斗界面 UI 层分析（PANEL.LIB / HEAD.LIB）
 
 > 任务：T1 —— 用 REA 分析原版战斗 UI 底板层。
-> 目标：`%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu\ShuiHu.org`
+> 目标：`%USERPROFILE%\Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\ShuiHu.org`
 > （PE x86，SHA-256 `f892318b…b31787`，ImageBase 0x400000，本文地址一律为 **VA**）
 > 分析环境：REA / Ghidra 12.1.4 + JDK 21（`mcp__rea__*`）；Ghidra 函数空洞的字节级反汇编用
 > `tools\mingw\mingw32\bin\objdump.exe` 手工解码（**非 REA**，文中已标注）。
@@ -92,7 +92,7 @@ if (mode != 3) { free(this+0x12); close(fileobj); this+0x16=0; }
 
 ### 2.2 文件头（实测字节，PowerShell 读取原文件，**非 REA**）
 
-`ShuiHu\ShuiHu\Data\PANEL.LIB`（2,165,543 B）前 15 B：
+`WorkingDir\ShuiHu\ShuiHu\Data\PANEL.LIB`（2,165,543 B）前 15 B：
 ```
 4C 49 42 00 01 70 00 49 00 22 00 7F FF 20 00 F3
 "L  I  B \0" +4=01   +5..6=0x0070   +7..8=0x0049  +9..10=0x0022  +0xB..E=0x0020FF7F
@@ -181,7 +181,7 @@ if (mode != 3) { free(this+0x06); close(fileobj); }
 
 ### 3.2 文件头（实测字节，**非 REA**）
 
-`ShuiHu\ShuiHu\Data\HEAD.LIB`（1,228,366 B）前 11 B：
+`WorkingDir\ShuiHu\ShuiHu\Data\HEAD.LIB`（1,228,366 B）前 11 B：
 ```
 50 49 43 00 01 4F 00 71 B8 12 00 ...
 "P I C \0"  +4=01  +5..6=0x004F  +7..A=0x0012B871

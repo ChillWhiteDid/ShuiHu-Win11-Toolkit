@@ -6,7 +6,7 @@ rem
 rem  Requires: .NET SDK 8. It resolves the tools root in this order:
 rem    1) REA_TOOLS environment variable (points at ...\REA\tools)
 rem    2) repo sibling: <repo>\..\..\..\tools
-rem    3) C:\Users\songw\Documents\Repository\REA\tools (this dev box)
+rem    3) %USERPROFILE%\Documents\Repository\REA\tools (this dev box)
 rem
 rem  The TEMP/APPDATA redirect exists because MSBuild child processes
 rem  cannot write %TEMP% nor read %APPDATA% inside this sandbox while
@@ -18,7 +18,7 @@ setlocal
 set "ROOT=%~dp0.."
 
 if not defined REA_TOOLS if exist "%ROOT%\..\..\..\tools\dotnet\dotnet.exe" set "REA_TOOLS=%ROOT%\..\..\..\tools"
-if not defined REA_TOOLS if exist "C:\Users\songw\Documents\Repository\REA\tools\dotnet\dotnet.exe" set "REA_TOOLS=C:\Users\songw\Documents\Repository\REA\tools"
+if not defined REA_TOOLS if exist "%USERPROFILE%\Documents\Repository\REA\tools\dotnet\dotnet.exe" set "REA_TOOLS=%USERPROFILE%\Documents\Repository\REA\tools"
 
 if not exist "%ROOT%\editor\ShuiHuEdit.sln" (
   echo [FAIL] editor\ShuiHuEdit.sln not found: %ROOT%\editor\ShuiHuEdit.sln

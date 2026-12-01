@@ -2,7 +2,7 @@
 
 | 项 | 值 |
 |---|---|
-| 目标文件 | `%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu\Map\*.PAB`（63 个）与同名 `*.PAS` |
+| 目标文件 | `%USERPROFILE%\Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Map\*.PAB`（63 个）与同名 `*.PAS` |
 | 分析工具 | REA（Ghidra 12.1.4，目标 `ShuiHu.org`，SHA-256 `f892318b…b31787`）；少量 `objdump` 辅助已逐处标注「非 REA」 |
 | 用途 | 读出每关胜负条件，并在重实现里按条件判胜负；同时给出脚本解释器最小规格 |
 | 版本 | v1.0（2026-11-16） |

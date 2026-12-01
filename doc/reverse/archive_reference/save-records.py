@@ -15,8 +15,8 @@ import struct
 import sys
 
 DEFAULT_DIRS = [
-    r"C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\Save",
-    r"C:\Users\songw\Documents\Repository\REA\ShuiHu\shuihu-edit\bin\test\vm",
+    os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\ShuiHu\Save"),
+    os.path.join(os.path.expanduser('~'), r"Documents\Repository\REA\WorkingDir\ShuiHu\shuihu-edit\bin\test\vm"),
 ]
 REC_START = 537
 NAME_REL = 0x14

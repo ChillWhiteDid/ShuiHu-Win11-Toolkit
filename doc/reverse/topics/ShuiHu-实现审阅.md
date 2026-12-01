@@ -1,6 +1,6 @@
 # ShuiHu Win11 实现 × 逆向报告 一致性审阅
 
-> **审阅对象**：`ShuiHu\ShuiHu-Win11\src\core\{battle,skill,pabfile,anim,panelimg,stdfont}.c`（含契约头 `battle.h`/`anim.h`/`pabfile.h`），并抽查 `main.c`/`scene.c`/`manimg.c` 的集成点。
+> **审阅对象**：`WorkingDir\ShuiHu\ShuiHu-Win11\src\core\{battle,skill,pabfile,anim,panelimg,stdfont}.c`（含契约头 `battle.h`/`anim.h`/`pabfile.h`），并抽查 `main.c`/`scene.c`/`manimg.c` 的集成点。
 > **对照报告**：`ShuiHu-战斗系统.md`、`ShuiHu-PAB脚本格式.md`、`ShuiHu-技能与朝向.md`；参考 `ShuiHu-PANEL压缩格式.md`、`ShuiHu-字体格式.md`、`ShuiHu-分析报告.md` §4.33。
 > **方法**：只读源码与报告；数据侧用 Python 3.15（仅标准库）对 `HUMAN.HUM`（21,201 B / 302 条技能）、63 个 `*.PAB`（300 段）、`PANEL.LIB`（112 条）、`HEAD.LIB`（79 条）做独立复算。**未开 REA binary session**（按任务要求）。
 > **快照**：`core/*.c` 最后修改时间 2026-11-16 20:48–22:42（审阅期间未变）；`main.c` 在审阅期间被 lead 持续修改（最后 23:03），文中 main.c 行号以 **23:02 快照**为准，并同时给出函数名+代码片段，行号漂移时按片段定位。
@@ -368,4 +368,4 @@ for (i = s->[+0x00]; i < s->[+0x4B]; i++) {      /* 段游标 */
 - **未审**：`ai.c`、`pathfind.c`、`audio.c`、`scene.c` 的绘制细节、`levelflow.c`/`savefile.c`（审阅期间 lead 正在新增，属于其它任务范围）。`battle.c` 只审了公式/轮转/动作语义，未审自检用例的数值期望是否够严。
 - **未运行**：没有 build / `--selftest` / REA binary session（任务要求只读）。A1 的结论是**数据闭合**得到的，不依赖运行；如需最终确认，改完后跑 `--panel-dump` 目视 2×20 状态条与 HEAD id 9。
 - `main.c` 在审阅期间仍在变动（23:03 还在改），A3/A4/B2/B5/C8/C9 涉及的 main.c 行号以 **23:02 快照**为准；定位时请优先搜函数名 `battle_judge`、`pc.turn = bt->round`、`bt.u[i].facing & 3`。
-- 数据文件用的是宿主 `ShuiHu\ShuiHu\` 下的 `HUMAN.HUM`/`Map\*.PAB`/`PANEL.LIB`/`HEAD.LIB`（与报告同源）；VM 镜像里的 ACT 与宿主不一致（历史已知），本次不涉及 ACT 取帧。
+- 数据文件用的是宿主 `WorkingDir\ShuiHu\ShuiHu\` 下的 `HUMAN.HUM`/`Map\*.PAB`/`PANEL.LIB`/`HEAD.LIB`（与报告同源）；VM 镜像里的 ACT 与宿主不一致（历史已知），本次不涉及 ACT 取帧。
