@@ -1,4 +1,4 @@
-# ShuiHu MAN 动画时钟（推进 / 帧率 / 回绕 / 重置）
+﻿# ShuiHu MAN 动画时钟（推进 / 帧率 / 回绕 / 重置）
 
 - 任务：task-23（T23 查清 MAN 动画时钟）
 - 目标：`ShuiHu\ShuiHu\ShuiHu.org`（SHA-256 `f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`，311,296 B），数据 `ShuiHu\ShuiHu\Data\MAN.LIB`（51,629,103 B）
@@ -567,7 +567,7 @@ fps          = 1000 / frame_period
 
 ### 7.1 结构闭合（自校验）
 
-`[观察]` 数据来自自写解析脚本（**非 REA**，`tools\_tmp\animclock\man_dump.py`）：
+`[观察]` 数据来自自写解析脚本（**非 REA**；一次性脚本已随 2026-12-01 工作区清理删除，解析口径见本节数值）：
 
 ```
 MAN.LIB 大小 = 51,629,103
@@ -987,9 +987,9 @@ void unit_walk_step(unit_t *u, const man_t *m, int8_t new_facing)
 
 ### 11.2 非 REA 取证（标注）
 
-- `REA\tools\mingw\mingw32\bin\objdump.exe -d -M intel ShuiHu.org` → `tools\_tmp\animclock\shuihu.asm`（4,431,899 B）。所有空洞函数（`FUN_00405820`/`FUN_004058D0`/`FUN_00405930`/`FUN_00405A00`/`FUN_00405EE0`/`FUN_00406150`/`FUN_00406820`/`FUN_00406850`/`FUN_00407000` 尾部/`FUN_004082D0`/`FUN_0040E0B0`/`FUN_00401C60`/`FUN_004129E0`/主泵/`FUN_00419DF0`）的汇编均取自该文件。
-- `tools\_tmp\animclock\man_dump.py`（自写）→ MAN.LIB 表A/表B 全量解析与闭合校验（`1620/1620`、`sum(表A.项数)=1620`、`71/71` 区间相接）。
-- `tools\_tmp\animclock\pe_probe.py`（自写）→ PE 段表 + 单位 vtable `0x43B700` 48 槽 dump（确认 `+0x70=FUN_004082D0`、`+0x74=FUN_00405820`、`+0x78=FUN_00405A00`、`+0x4C=FUN_00405A90`）。
+- `REA\tools\mingw\mingw32\bin\objdump.exe -d -M intel ShuiHu.org` → 临时反汇编 `shuihu.asm`（4,431,899 B；一次性产物，已随 2026-12-01 清理删除，上列命令可复现）。所有空洞函数（`FUN_00405820`/`FUN_004058D0`/`FUN_00405930`/`FUN_00405A00`/`FUN_00405EE0`/`FUN_00406150`/`FUN_00406820`/`FUN_00406850`/`FUN_00407000` 尾部/`FUN_004082D0`/`FUN_0040E0B0`/`FUN_00401C60`/`FUN_004129E0`/主泵/`FUN_00419DF0`）的汇编均取自该文件。
+- 自写 `man_dump.py`（一次性，已随 2026-12-01 清理删除）→ MAN.LIB 表A/表B 全量解析与闭合校验（`1620/1620`、`sum(表A.项数)=1620`、`71/71` 区间相接）。
+- 自写 `pe_probe.py`（一次性，已随 2026-12-01 清理删除）→ PE 段表 + 单位 vtable `0x43B700` 48 槽 dump（确认 `+0x70=FUN_004082D0`、`+0x74=FUN_00405820`、`+0x78=FUN_00405A00`、`+0x4C=FUN_00405A90`）。
 - 全库偏移扫描：`grep '0xf6]'`（5 条）、`grep '0x125]'`（7 条）、`grep '4482da'`（8 条）、`grep '0x600'`（4 条）、`grep 'call [reg+0x78]'`（10 条）。
 
 ---

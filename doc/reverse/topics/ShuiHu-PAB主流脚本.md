@@ -985,7 +985,7 @@ static int op_eval(Pab *p, u16 op, u16 v)
 | 回合计数控件格式串 | `0x4434F0`="第"、`0x4434F4`="/"、`0x4434F8`="回合" | — |
 | 条件面板格式串 | `0x445D8C`="限制回合數 -- "、`0x445D84`="m12"、`0x445D88`="m05" | — |
 
-**非 REA 取证（`objdump.exe`，仅用于 Ghidra 空洞区）**：`0x412987`（call `FUN_004129E0`，空洞内）、`0x401494` / `0x418bb5` / `0x418cbc`（`app+0xD` 的置位/清零）、`0x418B70` 关卡对象帧分派体（`call 0x416FE0` → 按场景状态走 `0x419360` 旁白 / `FUN_00401AA0` 进关退关 `FUN_00401500` 等）。这些地址在 Ghidra 里 `not_in_procedure`，属项目已知的"成片函数空洞"，用 `REA\tools\mingw\mingw32\bin\objdump.exe -d -M intel ShuiHu.org` 手工解码；结论已在本报告对应位置标注。**（注意此路径与工作区规范里的 `REA\tools\mingw\...` 前缀差一级，实际文件在 `C:\Users\songw\Documents\Repository\REA\tools\mingw\mingw32\bin\objdump.exe`。）**
+**非 REA 取证（`objdump.exe`，仅用于 Ghidra 空洞区）**：`0x412987`（call `FUN_004129E0`，空洞内）、`0x401494` / `0x418bb5` / `0x418cbc`（`app+0xD` 的置位/清零）、`0x418B70` 关卡对象帧分派体（`call 0x416FE0` → 按场景状态走 `0x419360` 旁白 / `FUN_00401AA0` 进关退关 `FUN_00401500` 等）。这些地址在 Ghidra 里 `not_in_procedure`，属项目已知的"成片函数空洞"，用 `REA\tools\mingw\mingw32\bin\objdump.exe -d -M intel ShuiHu.org` 手工解码；结论已在本报告对应位置标注。**（注意此路径与工作区规范里的 `REA\tools\mingw\...` 前缀差一级，实际文件在 `%USERPROFILE%\Documents\Repository\REA\tools\mingw\mingw32\bin\objdump.exe`。）**
 
 ---
 

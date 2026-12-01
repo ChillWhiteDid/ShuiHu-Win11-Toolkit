@@ -1,6 +1,6 @@
 ﻿# ShuiHu 战斗系统：数值与流程（实现级规格）
 
-> 目标：`C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu\ShuiHu.org`
+> 目标：`%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu\ShuiHu.org`
 > SHA-256：`f892318bd6119b42d2b9111298dc3055a02135c29329f80cb835387240b31787`（REA `open_binary` 实测）
 > 工具：REA / Ghidra 12.1.4（`mcp__rea__*`）；Ghidra 函数空洞区域用 `REA\tools\mingw\mingw32\bin\objdump.exe` 手工反汇编（文中标「非 REA」）
 > 读者：`ShuiHu\ShuiHu-Win11\` 的重实现代码。本文即「战斗层」的实现依据。

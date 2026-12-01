@@ -38,7 +38,7 @@
 
 ## 来源与归档状态
 
-- 来源：`C:\Users\songw\Documents\Repository\REA\ShuiHu\ShuiHu-Re\`（迁移前 211 文件 / 33.00 MiB）。
+- 来源：`%USERPROFILE%\Documents\Repository\REA\ShuiHu\ShuiHu-Re\`（迁移前 211 文件 / 33.00 MiB）。
 - 2026-11-28：三项目压缩归档已执行；原 `ShuiHu-Re` 目录已打包并删除。
 - 原 `ShuiHu-Re` 目录已于 2026-11-28 归档并删除；**本目录是脚本/参考物的工作副本**，不需要再回旧目录找这些文件。
 
